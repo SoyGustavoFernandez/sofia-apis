@@ -29,54 +29,24 @@ public class CancelarTransferenciaCommandHandler(
             return Result.Failure(sucursalResult.Error);
         }
 
-        if (sucursalResult.Value != transferencia.SucursalOrigenId)
+        if (sucursalResult.Value != transferencia.SucursalOrigenId && sucursalResult.Value != transferencia.SucursalDestinoId)
         {
-            return Result.Failure(Error.Forbidden("Transferencia.Forbidden", "Only staff from the origin branch can cancel this transfer."));
+            return Result.Failure(Error.Forbidden("Transferencia.Forbidden", "Only participating branches may change this transfer."), 403);
         }
 
-        var estadoAnterior = transferencia.EstadoLogistico;
-
-        var cancelResult = transferencia.Cancelar();
-        if (cancelResult.IsFailure)
+        var resultado = request.CerrarDiferencia ? transferencia.CerrarDiferencia(sucursalResult.Value, request.Motivo) : transferencia.Cancelar(request.Motivo);
+        if (resultado.IsFailure)
         {
-            return cancelResult;
+            return resultado;
         }
 
-        if (estadoAnterior == EstadoLogistico.En_Transito)
+        var lineas = await context.LineasSolicitudTransferencia.Where(linea => linea.TransferenciaId == transferencia.Id && linea.ReservaHasta != null).ToListAsync(cancellationToken);
+        foreach (var linea in lineas)
         {
-            var stockResult = await RestoreOriginInventoryAsync(transferencia, cancellationToken);
-            if (stockResult.IsFailure)
-            {
-                return stockResult;
-            }
+            linea.LiberarReserva();
         }
 
         _ = await context.SaveChangesAsync(cancellationToken);
-        return Result.Success();
-    }
-
-    private async Task<Result> RestoreOriginInventoryAsync(Transferencia transferencia, CancellationToken cancellationToken)
-    {
-        foreach (var detalle in transferencia.Detalles)
-        {
-            var inventario = await context.LotesEnSucursal
-                .FirstOrDefaultAsync(x => x.LoteId == detalle.LoteId && x.SucursalId == transferencia.SucursalOrigenId, cancellationToken);
-
-            if (inventario != null)
-            {
-                inventario.AddStock(detalle.CantidadEnviada);
-                continue;
-            }
-
-            var newInventarioResult = InventarioSucursal.Create(transferencia.SucursalOrigenId, detalle.LoteId, detalle.CantidadEnviada);
-            if (newInventarioResult.IsFailure)
-            {
-                return Result.Failure(newInventarioResult.Error);
-            }
-
-            _ = context.LotesEnSucursal.Add(newInventarioResult.Value!);
-        }
-
         return Result.Success();
     }
 }

@@ -49,7 +49,7 @@ public class RecibirTransferenciaCommandHandler(
             return receiveResult;
         }
 
-        var stockResult = await UpdateDestinationInventoryAsync(transferencia, cancellationToken);
+        var stockResult = await UpdateDestinationInventoryAsync(transferencia, request.Recepciones, cancellationToken);
         if (stockResult.IsFailure)
         {
             return stockResult;
@@ -59,11 +59,11 @@ public class RecibirTransferenciaCommandHandler(
         return Result.Success();
     }
 
-    private async Task<Result> UpdateDestinationInventoryAsync(Transferencia transferencia, CancellationToken cancellationToken)
+    private async Task<Result> UpdateDestinationInventoryAsync(Transferencia transferencia, List<RecepcionLoteInputDto> recepciones, CancellationToken cancellationToken)
     {
-        foreach (var detalle in transferencia.Detalles)
+        foreach (var detalle in recepciones)
         {
-            var cantidadARecibir = detalle.CantidadRecibida ?? 0;
+            var cantidadARecibir = detalle.CantidadRecibida;
             if (cantidadARecibir <= 0)
             {
                 continue;

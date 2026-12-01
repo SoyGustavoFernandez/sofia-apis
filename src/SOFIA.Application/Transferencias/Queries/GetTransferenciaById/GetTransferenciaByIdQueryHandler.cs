@@ -49,20 +49,27 @@ public class GetTransferenciaByIdQueryHandler(
             d.CantidadRecibida
         ))];
 
+        var solicitud = await (from linea in context.LineasSolicitudTransferencia
+                               join medicamento in context.Medicamentos on linea.ProductoId equals medicamento.Id
+                               join presentacion in context.PresentacionesVenta on linea.PresentacionId equals presentacion.Id
+                               where linea.TransferenciaId == entity.Id
+                               select new LineaSolicitadaDto(linea.ProductoId, linea.PresentacionId, medicamento.NombreComercial, presentacion.Descripcion,
+                                   linea.UnidadesPorPresentacion, linea.CantidadSolicitada, linea.CantidadAceptada)).ToListAsync(cancellationToken);
+        var retorno = await context.Transferencias.Where(cab => cab.TransferenciaOriginalId == entity.Id).OrderByDescending(cab => cab.CreatedAt).FirstOrDefaultAsync(cancellationToken);
         var dto = new TransferenciaDto(
             entity.Id,
             entity.SucursalOrigenId,
             entity.SucursalOrigen?.Nombre ?? "Desconocida",
             entity.SucursalDestinoId,
             entity.SucursalDestino?.Nombre ?? "Desconocida",
-            entity.EstadoLogistico.ToString(),
+            entity.EstadoAl(DateTimeOffset.UtcNow).ToString(),
             entity.EmpleadoEmisorId,
             entity.EmpleadoEmisor != null ? $"{entity.EmpleadoEmisor.Nombres} {entity.EmpleadoEmisor.Apellido_Paterno}" : "Desconocido",
             entity.EmpleadoReceptorId,
             entity.EmpleadoReceptor != null ? $"{entity.EmpleadoReceptor.Nombres} {entity.EmpleadoReceptor.Apellido_Paterno}" : null,
             entity.FechaDespacho,
             entity.FechaRecepcion,
-            detallesDto
+            detallesDto, entity.SucursalIniciadoraId, entity.VenceEl, entity.MotivoCierre, solicitud, entity.TransferenciaOriginalId, retorno?.Id, retorno?.EstadoAl(DateTimeOffset.UtcNow).ToString()
         );
 
         return Result.Success(dto);

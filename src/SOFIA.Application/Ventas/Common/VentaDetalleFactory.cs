@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Inventarios.Common;
 using SOFIA.Application.Ventas.Commands.CreateVenta;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
@@ -66,6 +67,11 @@ public static class VentaDetalleFactory
             if (inventario.CantidadFisica < precio.CantidadBase)
             {
                 return Result.Failure<DetallesVentaConstruidos>(Error.Validation("Venta.Stock", $"Stock insuficiente para el lote {detailDto.LoteId}. Disponible: {inventario.CantidadFisica}"));
+            }
+
+            if (!await ReservasInventario.PermiteVentaAsync(context, sucursalId, productoResult.Value!.ProductoId, precio.CantidadBase, ahora, cancellationToken, detailDto.LoteId, inventario.CantidadFisica))
+            {
+                return Result.Failure<DetallesVentaConstruidos>(Error.Validation("Venta.Stock", "Stock is reserved for another branch."));
             }
 
             var costoHistorico = await GetCostoVigenteAsync(context, productoResult.Value!.ProductoId, cancellationToken);

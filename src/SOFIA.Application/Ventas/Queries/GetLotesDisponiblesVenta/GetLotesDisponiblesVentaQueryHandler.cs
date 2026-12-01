@@ -42,21 +42,22 @@ public class GetLotesDisponiblesVentaQueryHandler(IApplicationDbContext context,
         }
 
         // First to expire first, so the cashier is offered the lot that should leave the shelf next.
-        var lotes = await query
-            .OrderBy(x => x.Lote!.FechaCaducidad)
-            .ThenBy(x => x.Lote!.NumeroLoteMfr)
-            .Take(MaxLotes)
-            .Select(x => new LoteDisponibleVentaDto(
-                x.Id,
-                x.LoteId,
-                x.Lote!.NumeroLoteMfr,
-                x.Lote.ProductoId,
-                x.Lote.Producto!.NombreComercial,
-                x.Lote.FechaCaducidad,
-                x.CantidadFisica,
-                x.Lote.Producto!.PrecioVentaBase,
-                x.Lote.Producto!.CondicionVenta))
-            .ToListAsync(cancellationToken);
+        var ahora = DateTimeOffset.UtcNow;
+        var reservas = ReservasInventario.Activas(context, sucursalResult.Value, ahora);
+        var retornos = ReservasInventario.Retornos(context, sucursalResult.Value, ahora);
+        var saldos = from stock in query
+                     let producto = stock.Lote!.ProductoId
+                     let fisico = query.Where(otro => otro.Lote!.ProductoId == producto).Sum(otro => otro.CantidadFisica)
+                     let reservado = reservas.Where(linea => linea.ProductoId == producto).Sum(linea => (decimal?)(linea.CantidadAceptada * linea.UnidadesPorPresentacion)) ?? 0
+                     let enRetorno = retornos.Where(detalle => detalle.Lote!.ProductoId == producto).Sum(detalle => (decimal?)detalle.CantidadEnviada) ?? 0
+                     let loteEnRetorno = retornos.Where(detalle => detalle.LoteId == stock.LoteId).Sum(detalle => (decimal?)detalle.CantidadEnviada) ?? 0
+                     let disponible = fisico - reservado - enRetorno
+                     let disponibleLote = stock.CantidadFisica - loteEnRetorno
+                     where disponible > 0 && disponibleLote > 0
+                     orderby stock.Lote.FechaCaducidad, stock.Lote.NumeroLoteMfr
+                     select new LoteDisponibleVentaDto(stock.Id, stock.LoteId, stock.Lote.NumeroLoteMfr, producto, stock.Lote.Producto!.NombreComercial,
+                         stock.Lote.FechaCaducidad, disponible < disponibleLote ? disponible : disponibleLote, stock.Lote.Producto.PrecioVentaBase, stock.Lote.Producto.CondicionVenta);
+        var lotes = await saldos.Take(MaxLotes).ToListAsync(cancellationToken);
 
         return Result.Success(lotes);
     }

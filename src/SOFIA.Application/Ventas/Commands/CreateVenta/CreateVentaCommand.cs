@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using SOFIA.Application.Common.Behaviors;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Ventas.Common;
@@ -19,7 +20,7 @@ public record CreateVentaCommand(
     Guid? AseguradoraId = null,
     decimal? MontoCubiertoSeguro = null,
     bool RecetaVerificada = false,
-    CreateVentaAtencionDto? Atencion = null) : ICommand<VentaCreadaDto>;
+    CreateVentaAtencionDto? Atencion = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock;
 
 // The service performed and charged in this sale; its price comes from the catalog
 public record CreateVentaAtencionDto(

@@ -38,8 +38,8 @@ public sealed class TransferenciaConfiguration : IEntityTypeConfiguration<Transf
             .HasColumnName("Empleado_Receptor");
 
         _ = builder.Property(x => x.FechaDespacho)
-            .HasColumnName("Fecha_Despacho")
-            .IsRequired();
+            .HasColumnName("Fecha_Despacho");
+        _ = builder.Property(x => x.MotivoCierre).HasMaxLength(500);
 
         _ = builder.Property(x => x.FechaRecepcion)
             .HasColumnName("Fecha_Recepcion");

@@ -11,4 +11,8 @@ public record RecepcionLoteInputDto(Guid LoteId, decimal CantidadRecibida);
 
 public record RecibirTransferenciaCommand(
     Guid Id,
-    List<RecepcionLoteInputDto> Recepciones) : ICommand;
+    List<RecepcionLoteInputDto> Recepciones) : ICommand, IAuditableCommand
+{
+    public Common.Models.AuditEntry GetAuditEntry(object? resultValue) =>
+        new("Transferencia.Recibir", "Transferencias_Cab", Id);
+}

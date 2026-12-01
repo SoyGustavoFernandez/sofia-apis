@@ -12,6 +12,9 @@ namespace SOFIA.Infrastructure.Persistence;
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUser currentUser)
     : DbContext(options), IApplicationDbContext
 {
+    public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginStockTransactionAsync(CancellationToken cancellationToken) =>
+        Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<Sucursal> Sucursales => Set<Sucursal>();
     public DbSet<Empleado> Empleados => Set<Empleado>();
@@ -33,6 +36,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<DetalleVenta> DetallesVenta => Set<DetalleVenta>();
     public DbSet<Transferencia> Transferencias => Set<Transferencia>();
+    public DbSet<LineaSolicitudTransferencia> LineasSolicitudTransferencia => Set<LineaSolicitudTransferencia>();
     public DbSet<DetalleTransferencia> DetallesTransferencia => Set<DetalleTransferencia>();
     public DbSet<ProveedorDistribuidor> Proveedores => Set<ProveedorDistribuidor>();
     public DbSet<HistorialPrecioProveedor> HistorialPreciosProveedor => Set<HistorialPrecioProveedor>();

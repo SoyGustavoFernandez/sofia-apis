@@ -12,6 +12,7 @@ public record GetTransferenciasQuery : IRequest<Result<PaginatedList<Transferenc
 {
     public Guid? SucursalFiltroId { get; init; }
     public EstadoLogistico? Estado { get; init; }
+    public bool RequierenMiAtencion { get; init; }
     public int PageNumber { get; init; } = 1;
     public int PageSize { get; init; } = 10;
 }

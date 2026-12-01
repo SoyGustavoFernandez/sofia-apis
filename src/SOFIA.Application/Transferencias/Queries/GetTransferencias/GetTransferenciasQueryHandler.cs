@@ -34,14 +34,25 @@ public class GetTransferenciasQueryHandler(
             query = query.Where(t => t.SucursalOrigenId == request.SucursalFiltroId.Value || t.SucursalDestinoId == request.SucursalFiltroId.Value);
         }
 
+        var ahora = DateTimeOffset.UtcNow;
+        if (request.RequierenMiAtencion)
+        {
+            query = query.Where(t => (t.EstadoLogistico == EstadoLogistico.Iniciada && t.VenceEl > ahora && t.SucursalIniciadoraId != userSucursalId)
+                || (t.EstadoLogistico == EstadoLogistico.Aprobada && t.VenceEl > ahora && t.SucursalOrigenId == userSucursalId)
+                || (t.EstadoLogistico == EstadoLogistico.En_Transito && t.SucursalDestinoId == userSucursalId)
+                || t.EstadoLogistico == EstadoLogistico.Recibida_Parcial
+                || (t.SucursalDestinoId == userSucursalId && t.EstadoLogistico == EstadoLogistico.Aprobada && t.VenceEl > ahora
+                    && context.LineasSolicitudTransferencia.Any(linea => linea.TransferenciaId == t.Id && linea.CantidadAceptada < linea.CantidadSolicitada)));
+        }
         if (request.Estado.HasValue)
         {
-            query = query.Where(t => t.EstadoLogistico == request.Estado.Value);
+            query = query.Where(t => ((t.EstadoLogistico == EstadoLogistico.Iniciada || t.EstadoLogistico == EstadoLogistico.Aprobada) && t.VenceEl <= ahora
+                ? EstadoLogistico.Vencida : t.EstadoLogistico) == request.Estado.Value);
         }
 
         // 1. Fetch the paginated entity list (EF does the heavy lifting)
         var paginatedEntities = await PaginatedList<Transferencia>.CreateAsync(
-            query.OrderByDescending(t => t.FechaDespacho),
+            query.OrderByDescending(t => t.CreatedAt).ThenBy(t => t.Id),
             request.PageNumber,
             request.PageSize);
 
@@ -54,8 +65,8 @@ public class GetTransferenciasQueryHandler(
             .Select(t => new
             {
                 t.Id,
-                SucursalOrigenNombre = t.SucursalOrigen != null ? t.SucursalOrigen.Nombre : null,
-                SucursalDestinoNombre = t.SucursalDestino != null ? t.SucursalDestino.Nombre : null,
+                SucursalOrigenNombre = t.SucursalOrigen!.Nombre,
+                SucursalDestinoNombre = t.SucursalDestino!.Nombre,
                 EmpleadoEmisorNombre = t.EmpleadoEmisor != null ? t.EmpleadoEmisor.Nombres + " " + t.EmpleadoEmisor.Apellido_Paterno : null,
                 EmpleadoReceptorNombre = t.EmpleadoReceptor != null ? t.EmpleadoReceptor.Nombres + " " + t.EmpleadoReceptor.Apellido_Paterno : null,
             })
@@ -84,7 +95,7 @@ public class GetTransferenciasQueryHandler(
                 extra?.SucursalOrigenNombre ?? "Desconocida",
                 t.SucursalDestinoId,
                 extra?.SucursalDestinoNombre ?? "Desconocida",
-                t.EstadoLogistico.ToString(),
+                t.EstadoAl(DateTimeOffset.UtcNow).ToString(),
                 t.EmpleadoEmisorId,
                 extra?.EmpleadoEmisorNombre ?? "Desconocido",
                 t.EmpleadoReceptorId,

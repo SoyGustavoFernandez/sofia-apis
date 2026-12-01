@@ -131,6 +131,63 @@ public class TransferenciaTests
     }
 
     [Fact]
+    public void Solicitar_AceptarYDespachar_ExigeContraparteYRespetaElVencimiento()
+    {
+        var ahora = DateTimeOffset.UtcNow;
+        var cabecera = Transferencia.Solicitar(_origenId, _destinoId, _destinoId, _emisorId, ahora).Value!;
+        _ = cabecera.FechaDespacho.Should().BeNull();
+        _ = cabecera.EstadoAl(ahora.AddHours(48)).Should().Be(EstadoLogistico.Vencida);
+        _ = cabecera.Aceptar(_destinoId, ahora).IsFailure.Should().BeTrue();
+        _ = cabecera.Aceptar(_origenId, ahora.AddHours(1)).IsSuccess.Should().BeTrue();
+        _ = cabecera.PrepararDespacho(ValidDetalles(), ahora.AddHours(25)).IsFailure.Should().BeTrue();
+        _ = cabecera.PrepararDespacho(ValidDetalles(), ahora.AddHours(24)).IsSuccess.Should().BeTrue();
+        _ = cabecera.Cancelar().IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Reproponer_ExigeOtraAceptacionYNoAdmiteTerceros()
+    {
+        var ahora = DateTimeOffset.UtcNow;
+        var cabecera = Transferencia.Solicitar(_origenId, _destinoId, _origenId, _emisorId, ahora).Value!;
+        _ = cabecera.Aceptar(_destinoId, ahora).IsSuccess.Should().BeTrue();
+        _ = cabecera.Reproponer(Guid.NewGuid(), ahora).IsFailure.Should().BeTrue();
+        _ = cabecera.Reproponer(_destinoId, ahora.AddHours(1)).IsSuccess.Should().BeTrue();
+        _ = cabecera.Aceptar(_destinoId, ahora.AddHours(2)).IsFailure.Should().BeTrue();
+        _ = cabecera.Aceptar(_origenId, ahora.AddHours(2)).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Retorno_SoloIncluyeLoRealmenteRecibidoConSusLotesOriginales()
+    {
+        var detalles = ValidDetalles(2);
+        var cabecera = CreateValid(detalles);
+        _ = cabecera.Despachar();
+        _ = cabecera.Recibir(_emisorId, [(detalles[0].LoteId, 8), (detalles[1].LoteId, 0)]);
+        _ = cabecera.SolicitarRetorno(_destinoId, _emisorId, DateTimeOffset.UtcNow).IsFailure.Should().BeTrue();
+        _ = cabecera.CerrarDiferencia(_destinoId, "Faltante").IsFailure.Should().BeTrue();
+        _ = cabecera.CerrarDiferencia(_origenId, "Faltante").IsSuccess.Should().BeTrue();
+        var retorno = cabecera.SolicitarRetorno(_destinoId, _emisorId, DateTimeOffset.UtcNow).Value!;
+        _ = retorno.TransferenciaOriginalId.Should().Be(cabecera.Id);
+        _ = retorno.SucursalOrigenId.Should().Be(_destinoId);
+        _ = retorno.Detalles.Should().ContainSingle().Which.CantidadEnviada.Should().Be(8);
+        _ = retorno.Detalles.Single().LoteId.Should().Be(detalles[0].LoteId);
+        _ = retorno.DespacharRetorno(DateTimeOffset.UtcNow).IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RecepcionPosterior_SumaUnicamenteLaNuevaEntrega()
+    {
+        var detalles = ValidDetalles(2);
+        var cabecera = CreateValid(detalles);
+        _ = cabecera.Despachar();
+        _ = cabecera.Recibir(_emisorId, [(detalles[0].LoteId, 10)]).IsFailure.Should().BeTrue();
+        _ = cabecera.Recibir(_emisorId, [(detalles[0].LoteId, 8), (detalles[1].LoteId, 10)]).IsSuccess.Should().BeTrue();
+        _ = cabecera.Recibir(_emisorId, [(detalles[0].LoteId, 3), (detalles[1].LoteId, 0)]).IsFailure.Should().BeTrue();
+        _ = cabecera.Recibir(_emisorId, [(detalles[0].LoteId, 2), (detalles[1].LoteId, 0)]).IsSuccess.Should().BeTrue();
+        _ = cabecera.EstadoLogistico.Should().Be(EstadoLogistico.Completada);
+    }
+
+    [Fact]
     public void Despachar_ShouldFail_WhenEstadoIsEnTransito()
     {
         var transferencia = CreateValid();

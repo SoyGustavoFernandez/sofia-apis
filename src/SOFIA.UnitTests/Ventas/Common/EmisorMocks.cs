@@ -14,6 +14,8 @@ internal static class EmisorMocks
 
     public static void Setup(Mock<IApplicationDbContext> dbContextMock, Guid sucursalId, string? ruc = Ruc, bool exigirRegistroReceta = false)
     {
+        _ = dbContextMock.Setup(ctx => ctx.Transferencias).Returns(new List<Transferencia>().BuildMockDbSet().Object);
+        _ = dbContextMock.Setup(ctx => ctx.LineasSolicitudTransferencia).Returns(new List<LineaSolicitudTransferencia>().BuildMockDbSet().Object);
         var empresa = Empresa.Create(RazonSocial, ruc).Value!;
 
         // The flag has no mutator because it is only changed in the database

@@ -22,18 +22,18 @@ public class VentaDetalleFactoryTests
     private readonly List<InventarioSucursal> _inventario = [];
     private readonly List<Venta> _ventas = [];
 
-    private LoteInventario _loteRx = null!;
-
     // Expiry stored like the SPA sends it (-05:00) for an expiry day that started the given hours ago.
     private static DateTimeOffset CaducidadIniciadaHace(double horas) => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).AddHours(-horas);
 
     private void SetupMocks(CondicionVenta condicionRx, List<RecetaMedica>? recetas = null, DateTimeOffset? caducidadRx = null)
     {
-        _loteRx = LoteInventario.Create(_productoRxId, "L-RX", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
-        _loteRx.SetId(_loteRxId);
+        _ = _dbContextMock.Setup(ctx => ctx.Transferencias).Returns(new List<Transferencia>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(ctx => ctx.LineasSolicitudTransferencia).Returns(new List<LineaSolicitudTransferencia>().BuildMockDbSet().Object);
+        var loteRx = LoteInventario.Create(_productoRxId, "L-RX", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
+        loteRx.SetId(_loteRxId);
         if (caducidadRx.HasValue)
         {
-            typeof(LoteInventario).GetProperty(nameof(LoteInventario.FechaCaducidad))!.SetValue(_loteRx, caducidadRx.Value);
+            typeof(LoteInventario).GetProperty(nameof(LoteInventario.FechaCaducidad))!.SetValue(loteRx, caducidadRx.Value);
         }
 
         var loteOtc = LoteInventario.Create(_productoOtcId, "L-OTC", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
@@ -47,7 +47,7 @@ public class VentaDetalleFactoryTests
         _inventario.Add(InventarioSucursal.Create(_sucursalId, _loteRxId, 20).Value!);
         _inventario.Add(InventarioSucursal.Create(_sucursalId, _loteOtcId, 20).Value!);
 
-        _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { _loteRx, loteOtc }.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { loteRx, loteOtc }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Medicamentos).Returns(new List<Medicamento> { productoRx, productoOtc }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(_inventario.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(new List<DigemidInventarioCuarentena>().BuildMockDbSet().Object);
@@ -56,6 +56,23 @@ public class VentaDetalleFactoryTests
         _ = _dbContextMock.Setup(c => c.Recetas).Returns((recetas ?? []).BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Ventas).Returns(_ventas.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.DetallesVenta).Returns(_ventas.SelectMany(v => v.Detalles).ToList().BuildMockDbSet().Object);
+    }
+
+    [Theory]
+    [InlineData(14, true)]
+    [InlineData(15, false)]
+    public async Task BuildAsync_ReservaActiva_RespetaDisponible(int cantidad, bool permitido)
+    {
+        SetupMocks(CondicionVenta.VentaLibreOTC);
+        var cabecera = Transferencia.Create(_sucursalId, Guid.NewGuid(), Guid.NewGuid(), [DetalleTransferencia.Create(_loteOtcId, 6).Value!]).Value!;
+        var presentacion = PresentacionVenta.Create(_productoOtcId, Guid.NewGuid(), "Caja", 2, 1).Value!;
+        var linea = LineaSolicitudTransferencia.Crear(cabecera.Id, presentacion, 3).Value!;
+        _ = linea.Reservar(3, 20, DateTimeOffset.UtcNow).IsSuccess.Should().BeTrue();
+        _ = _dbContextMock.Setup(ctx => ctx.Transferencias).Returns(new List<Transferencia> { cabecera }.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(ctx => ctx.LineasSolicitudTransferencia).Returns(new List<LineaSolicitudTransferencia> { linea }.BuildMockDbSet().Object);
+        var resultado = await Build([new CreateVentaDetailDto(_loteOtcId, cantidad)], _clienteId);
+        _ = resultado.IsSuccess.Should().Be(permitido);
+        _ = _inventario.Single(stock => stock.LoteId == _loteOtcId).CantidadFisica.Should().Be(permitido ? 20 - cantidad : 20);
     }
 
     private RecetaMedica CrearReceta(Guid? clienteId = null, int repeticionesMax = 0, string? numeroReceta = "RX-0001") =>

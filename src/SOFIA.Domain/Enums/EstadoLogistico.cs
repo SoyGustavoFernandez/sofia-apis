@@ -7,5 +7,7 @@ public enum EstadoLogistico
     En_Transito,
     Recibida_Parcial,
     Completada,
-    Cancelada
+    Cancelada,
+    Vencida,
+    Cerrada_Con_Diferencia
 }

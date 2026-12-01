@@ -1,4 +1,5 @@
 using MediatR;
+using SOFIA.Application.Common.Behaviors;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Ventas.Commands.CreateVenta;
 
@@ -11,4 +12,4 @@ public record CompletarVentaCommand(
     Guid? ClienteId = null,
     Guid? AseguradoraId = null,
     decimal? MontoCubiertoSeguro = null,
-    bool RecetaVerificada = false) : ICommand<VentaCreadaDto>;
+    bool RecetaVerificada = false) : ICommand<VentaCreadaDto>, IProtegeReservaStock;

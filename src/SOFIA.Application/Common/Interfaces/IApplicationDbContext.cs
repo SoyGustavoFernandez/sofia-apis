@@ -7,6 +7,7 @@ namespace SOFIA.Application.Common.Interfaces;
 public interface IApplicationDbContext
 {
     DatabaseFacade Database { get; }
+    Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginStockTransactionAsync(CancellationToken cancellationToken);
     DbSet<Empresa> Empresas { get; }
     DbSet<Sucursal> Sucursales { get; }
     DbSet<Empleado> Empleados { get; }
@@ -28,6 +29,7 @@ public interface IApplicationDbContext
     DbSet<Venta> Ventas { get; }
     DbSet<DetalleVenta> DetallesVenta { get; }
     DbSet<Transferencia> Transferencias { get; }
+    DbSet<LineaSolicitudTransferencia> LineasSolicitudTransferencia { get; }
     DbSet<DetalleTransferencia> DetallesTransferencia { get; }
     DbSet<ProveedorDistribuidor> Proveedores { get; }
     DbSet<HistorialPrecioProveedor> HistorialPreciosProveedor { get; }

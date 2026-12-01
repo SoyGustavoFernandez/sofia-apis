@@ -1,0 +1,34 @@
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using SOFIA.Application.Common.Extensions;
+using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Inventarios.Common;
+using SOFIA.Domain.Common;
+
+namespace SOFIA.Application.Transferencias.Queries.GetOpcionesTransferencia;
+
+public sealed class GetOpcionesTransferenciaQueryHandler(IApplicationDbContext context, ICurrentUser currentUser) : IRequestHandler<GetOpcionesTransferenciaQuery, Result<List<OpcionTransferenciaDto>>>
+{
+    public async Task<Result<List<OpcionTransferenciaDto>>> Handle(GetOpcionesTransferenciaQuery request, CancellationToken cancellationToken)
+    {
+        var sede = currentUser.GetSucursalId();
+        if (sede.IsFailure)
+        {
+            return Result.Failure<List<OpcionTransferenciaDto>>(sede.Error);
+        }
+
+        var texto = request.Texto?.Trim() ?? string.Empty;
+        var opciones = request.Tipo switch
+        {
+            "sucursales" => context.Sucursales.Where(s => s.Id != sede.Value && s.Nombre.Contains(texto)).OrderBy(s => s.Nombre).Select(s => new OpcionTransferenciaDto(s.Id, s.Nombre, null)),
+            "presentaciones" => context.PresentacionesVenta.Where(p => p.Producto!.NombreComercial.Contains(texto)).OrderBy(p => p.Producto!.NombreComercial).ThenBy(p => p.Descripcion)
+                .Select(p => new OpcionTransferenciaDto(p.Id, p.Producto!.NombreComercial + " - " + p.Descripcion, p.CantidadUnidadesBase)),
+            "lotes" when request.ProductoId.HasValue => context.LotesEnSucursal.WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, sede.Value, DateTimeOffset.UtcNow)
+                .Where(stock => stock.Lote!.ProductoId == request.ProductoId && stock.Lote.NumeroLoteMfr.Contains(texto)).OrderBy(stock => stock.Lote!.FechaCaducidad)
+                .Select(stock => new OpcionTransferenciaDto(stock.LoteId, stock.Lote!.NumeroLoteMfr, stock.CantidadFisica)),
+            _ => null
+        };
+        return opciones is null ? Result.Failure<List<OpcionTransferenciaDto>>(Error.Validation("Transferencia.Filtro", "Invalid lookup."))
+            : Result.Success(await opciones.Take(100).ToListAsync(cancellationToken));
+    }
+}

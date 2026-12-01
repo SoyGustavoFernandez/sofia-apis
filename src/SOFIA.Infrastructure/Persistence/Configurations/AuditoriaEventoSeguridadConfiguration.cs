@@ -31,7 +31,7 @@ public sealed class AuditoriaEventoSeguridadConfiguration : IEntityTypeConfigura
 
         _ = builder.Property(x => x.TipoAccion)
             .HasColumnName("Tipo_Accion")
-            .HasMaxLength(20)
+            .HasMaxLength(AuditoriaEventoSeguridad.TipoAccionMaxLength)
             .IsRequired();
 
         _ = builder.Property(x => x.PayloadAnterior)

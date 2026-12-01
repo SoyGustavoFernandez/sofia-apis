@@ -5,6 +5,8 @@ namespace SOFIA.Domain.Entities;
 // Append-only security audit trail: only a factory, no update or delete paths
 public sealed class AuditoriaEventoSeguridad : BaseEntity
 {
+    public const int TipoAccionMaxLength = 30;
+
     private AuditoriaEventoSeguridad() { }
 
     public Guid EmpleadoId { get; private set; }
@@ -55,9 +57,9 @@ public sealed class AuditoriaEventoSeguridad : BaseEntity
             return Result.Failure<AuditoriaEventoSeguridad>(Error.Validation("AuditoriaEventoSeguridad.TipoAccion", "Tipo Acción is required."));
         }
 
-        if (tipoAccion.Length > 20)
+        if (tipoAccion.Length > TipoAccionMaxLength)
         {
-            return Result.Failure<AuditoriaEventoSeguridad>(Error.Validation("AuditoriaEventoSeguridad.TipoAccion", "Tipo Acción must not exceed 20 characters."));
+            return Result.Failure<AuditoriaEventoSeguridad>(Error.Validation("AuditoriaEventoSeguridad.TipoAccion", $"Tipo Acción must not exceed {TipoAccionMaxLength} characters."));
         }
 
         if (direccionIp != null && direccionIp.Length > 45)

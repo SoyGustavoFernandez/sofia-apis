@@ -11,6 +11,7 @@ using SOFIA.Application.POS.Commands.CerrarCaja;
 using SOFIA.Application.Security.Commands.Register;
 using SOFIA.Application.Security.Commands.Roles.CreateRol;
 using SOFIA.Application.Security.Commands.Roles.RevokePermission;
+using SOFIA.Application.Transferencias.Commands.SolicitarTransferencia;
 using SOFIA.Application.Ventas.Commands.AnularVenta;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
@@ -169,9 +170,31 @@ public class AuditBehaviorTests
             return t.GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetRawConstantValue()!);
         }
 
-        _ = Values(typeof(AuditEventos)).Should().OnlyContain(v => v.Length <= 20);
+        _ = Values(typeof(AuditEventos)).Should().OnlyContain(v => v.Length <= AuditoriaEventoSeguridad.TipoAccionMaxLength);
         _ = Values(typeof(AuditTablas)).Should().OnlyContain(v => v.Length <= 50);
         _ = Values(typeof(AuditEventos)).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task Handle_SolicitarTransferencia_RecordsFullAction()
+    {
+        var transferenciaId = Guid.NewGuid();
+        _ = await Run(new SolicitarTransferenciaCommand(Guid.NewGuid(), true, []), Result.Success(transferenciaId));
+
+        _ = _eventos.Should().ContainSingle(item => item.TipoAccion == "Transferencia.Solicitar" && item.RegistroIdAfectado == transferenciaId);
+    }
+
+    [Fact]
+    public void Create_TipoAccion_AcceptsThirtyCharactersAndRejectsThirtyOne()
+    {
+        const string accion = "Transferencia.SolicitarRetorno";
+        var evento = AuditoriaEventoSeguridad.Create(_empleadoId, "Transferencias_Cab", Guid.NewGuid(), accion, null, null, null);
+        _ = evento.IsSuccess.Should().BeTrue();
+        _ = (evento.Value?.TipoAccion).Should().Be(accion);
+
+        var invalido = AuditoriaEventoSeguridad.Create(_empleadoId, "Transferencias_Cab", Guid.NewGuid(), accion + "X", null, null, null);
+        _ = invalido.IsFailure.Should().BeTrue();
+        _ = invalido.Error.Code.Should().Be("AuditoriaEventoSeguridad.TipoAccion");
     }
 
     private sealed record NotAuditedCommand : ICommand;

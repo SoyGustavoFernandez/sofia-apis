@@ -1,6 +1,6 @@
 namespace SOFIA.Application.Common.Models;
 
-/// <summary>Stable security audit event types stored in Auditoria_Eventos_Seguridad.Tipo_Accion (max 20 chars).</summary>
+/// <summary>Stable security audit event types stored in Auditoria_Eventos_Seguridad.Tipo_Accion.</summary>
 public static class AuditEventos
 {
     public const string VentaAnular = "VENTA_ANULAR";

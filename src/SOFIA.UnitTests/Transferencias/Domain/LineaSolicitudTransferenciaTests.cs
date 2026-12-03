@@ -46,4 +46,28 @@ public class LineaSolicitudTransferenciaTests
         _ = linea.ReservaHasta.Should().BeNull();
         _ = linea.CantidadAceptada.Should().Be(4);
     }
+
+    [Fact]
+    public void CrearEnUnidadBase_ShouldCountOneUnitAndKeepNoPresentation()
+    {
+        var linea = LineaSolicitudTransferencia.CrearEnUnidadBase(Guid.NewGuid(), Guid.NewGuid(), 7).Value!;
+
+        _ = linea.PresentacionId.Should().BeNull();
+        _ = linea.UnidadesPorPresentacion.Should().Be(1);
+        _ = LineaSolicitudTransferencia.CrearEnUnidadBase(Guid.NewGuid(), Guid.NewGuid(), 0).IsFailure.Should().BeTrue();
+        _ = LineaSolicitudTransferencia.CrearEnUnidadBase(Guid.NewGuid(), Guid.Empty, 1).IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Presentacion_ShouldOnlyAcceptWholeQuantities()
+    {
+        var caja = PresentacionVenta.Create(Guid.NewGuid(), Guid.NewGuid(), "Caja", 10, 1).Value!;
+        var linea = LineaSolicitudTransferencia.Crear(Guid.NewGuid(), caja, 3).Value!;
+
+        _ = LineaSolicitudTransferencia.Crear(Guid.NewGuid(), caja, 2.5m).IsFailure.Should().BeTrue();
+        _ = linea.Reservar(1.5m, 100, DateTimeOffset.UtcNow).IsFailure.Should().BeTrue();
+        _ = linea.Reservar(3, 100, DateTimeOffset.UtcNow).IsSuccess.Should().BeTrue();
+        _ = linea.ReducirReserva(0.5m, DateTimeOffset.UtcNow).IsFailure.Should().BeTrue();
+        _ = LineaSolicitudTransferencia.CrearEnUnidadBase(Guid.NewGuid(), Guid.NewGuid(), 2.5m).IsSuccess.Should().BeTrue();
+    }
 }

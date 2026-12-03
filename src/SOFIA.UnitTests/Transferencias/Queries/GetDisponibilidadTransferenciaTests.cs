@@ -23,7 +23,7 @@ public class GetDisponibilidadTransferenciaTests
         var lote = LoteInventario.Create(producto, "L1", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
         var inventario = InventarioSucursal.Create(origen.Id, lote.Id, 10).Value!;
         typeof(InventarioSucursal).GetField("<Lote>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(inventario, lote);
-        var cabecera = Transferencia.Create(origen.Id, destino, Guid.NewGuid(), [DetalleTransferencia.Create(lote.Id, 6).Value!]).Value!;
+        var cabecera = Transferencia.Solicitar(origen.Id, destino, destino, Guid.NewGuid(), DateTimeOffset.UtcNow).Value!;
         var linea = LineaSolicitudTransferencia.Crear(cabecera.Id, caja, 3).Value!;
         _ = linea.Reservar(3, 10, DateTimeOffset.UtcNow.AddHours(horas)).IsSuccess.Should().BeTrue();
         var db = new Mock<IApplicationDbContext>();
@@ -38,7 +38,7 @@ public class GetDisponibilidadTransferenciaTests
         _ = user.SetupGet(usuario => usuario.SucursalId).Returns(destino.ToString());
 
         var respuesta = await new GetDisponibilidadTransferenciaQueryHandler(db.Object, user.Object)
-            .Handle(new GetDisponibilidadTransferenciaQuery(origen.Id, unidad.Id), CancellationToken.None);
+            .Handle(new GetDisponibilidadTransferenciaQuery(origen.Id, producto, unidad.Id), CancellationToken.None);
 
         _ = respuesta.Value!.DisponibleBase.Should().Be(esperado);
         _ = inventario.CantidadFisica.Should().Be(10);

@@ -48,8 +48,8 @@ public sealed class AceptarTransferenciaCommandHandler(IApplicationDbContext con
         }
 
         var lineas = await context.LineasSolicitudTransferencia.Where(linea => linea.TransferenciaId == request.Id).ToListAsync(cancellationToken);
-        var cantidades = request.Lineas.ToDictionary(item => item.PresentacionId, item => item.Cantidad);
-        if (lineas.Count != cantidades.Count || lineas.Any(linea => !cantidades.ContainsKey(linea.PresentacionId)))
+        var cantidades = request.Lineas.ToDictionary(item => (item.ProductoId, item.PresentacionId), item => item.Cantidad);
+        if (lineas.Count != cantidades.Count || lineas.Any(linea => !cantidades.ContainsKey((linea.ProductoId, linea.PresentacionId))))
         {
             return Result.Failure(Error.Validation("Transferencia.Detalles", "Respond to every requested line."));
         }
@@ -57,13 +57,13 @@ public sealed class AceptarTransferenciaCommandHandler(IApplicationDbContext con
         var usado = new Dictionary<Guid, decimal>();
         foreach (var linea in lineas)
         {
-            var cantidad = cantidades[linea.PresentacionId];
+            var cantidad = cantidades[(linea.ProductoId, linea.PresentacionId)];
             if (cantidad == 0)
             {
                 continue;
             }
 
-            var disponible = await disponibilidad.Handle(new(cabecera.SucursalOrigenId, linea.PresentacionId), cancellationToken);
+            var disponible = await disponibilidad.Handle(new(cabecera.SucursalOrigenId, linea.ProductoId, linea.PresentacionId), cancellationToken);
             if (disponible.IsFailure)
             {
                 return Result.Failure(disponible.Error, disponible.StatusCode);

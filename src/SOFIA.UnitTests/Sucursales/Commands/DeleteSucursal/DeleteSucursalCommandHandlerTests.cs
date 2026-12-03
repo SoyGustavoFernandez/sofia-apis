@@ -80,12 +80,11 @@ public class DeleteSucursalCommandHandlerTests
 
     private Venta NewVenta() => Venta.Create(_sucursal.Id, Guid.NewGuid(), null, null, [DetalleVenta.Create(Guid.NewGuid(), 1m, 10m, 8m).Value!]).Value!;
 
-    private Transferencia NewTransferencia(bool comoOrigen) =>
-        Transferencia.Create(
-            comoOrigen ? _sucursal.Id : Guid.NewGuid(),
-            comoOrigen ? Guid.NewGuid() : _sucursal.Id,
-            Guid.NewGuid(),
-            [DetalleTransferencia.Create(Guid.NewGuid(), 5m).Value!]).Value!;
+    private Transferencia NewTransferencia(bool comoOrigen)
+    {
+        var origen = comoOrigen ? _sucursal.Id : Guid.NewGuid();
+        return Transferencia.Solicitar(origen, comoOrigen ? Guid.NewGuid() : _sucursal.Id, origen, Guid.NewGuid(), DateTimeOffset.UtcNow).Value!;
+    }
 
     private DigemidInventarioCuarentena NewCuarentena() =>
         DigemidInventarioCuarentena.Create(_sucursal.Id, Guid.NewGuid(), null, 1m, "Vencido", EstadoResolucionCuarentena.Retenido, Guid.NewGuid()).Value!;

@@ -33,12 +33,12 @@ public sealed class ModificarTransferenciaCommandHandler(IApplicationDbContext c
         }
 
         var anteriores = await context.LineasSolicitudTransferencia.Where(linea => linea.TransferenciaId == cab.Id).ToListAsync(cancellationToken);
-        var cantidades = request.Lineas.ToDictionary(linea => linea.PresentacionId, linea => linea.Cantidad);
-        if (cab.EstadoLogistico == EstadoLogistico.Aprobada && sede.Value == cab.SucursalOrigenId && cantidades.Keys.All(id => anteriores.Exists(linea => linea.PresentacionId == id && cantidades[id] <= linea.CantidadAceptada)))
+        var cantidades = request.Lineas.ToDictionary(linea => (linea.ProductoId, linea.PresentacionId), linea => linea.Cantidad);
+        if (cab.EstadoLogistico == EstadoLogistico.Aprobada && sede.Value == cab.SucursalOrigenId && cantidades.Keys.All(clave => anteriores.Exists(linea => (linea.ProductoId, linea.PresentacionId) == clave && cantidades[clave] <= linea.CantidadAceptada)))
         {
             foreach (var linea in anteriores)
             {
-                var nueva = cantidades.GetValueOrDefault(linea.PresentacionId);
+                var nueva = cantidades.GetValueOrDefault((linea.ProductoId, linea.PresentacionId));
                 if (nueva == linea.CantidadAceptada)
                 {
                     continue;
@@ -62,27 +62,21 @@ public sealed class ModificarTransferenciaCommandHandler(IApplicationDbContext c
             var usado = new Dictionary<Guid, decimal>();
             foreach (var item in request.Lineas.Where(linea => linea.Cantidad > 0))
             {
-                var pres = await context.PresentacionesVenta.SingleOrDefaultAsync(p => p.Id == item.PresentacionId, cancellationToken);
-                if (pres is null)
-                {
-                    return Result.Failure(Error.NotFound("Transferencia.PresentacionNotFound", "Presentation not found."), 404);
-                }
-
-                var nueva = LineaSolicitudTransferencia.Crear(cab.Id, pres, item.Cantidad);
+                var nueva = await LineaSolicitudFactory.CrearAsync(context, cab.Id, item, cancellationToken);
                 if (nueva.IsFailure)
                 {
-                    return Result.Failure(nueva.Error);
+                    return Result.Failure(nueva.Error, nueva.Error.Code.EndsWith("NotFound", StringComparison.Ordinal) ? 404 : 400);
                 }
 
-                var libre = await disponibilidad.Handle(new(cab.SucursalOrigenId, pres.Id), cancellationToken);
+                var libre = await disponibilidad.Handle(new(cab.SucursalOrigenId, item.ProductoId, item.PresentacionId), cancellationToken);
                 if (libre.IsFailure)
                 {
                     return Result.Failure(libre.Error, libre.StatusCode);
                 }
 
-                var propias = anteriores.Where(linea => linea.ProductoId == pres.ProductoId && linea.ReservaHasta > ahora).Sum(linea => linea.CantidadAceptada * linea.UnidadesPorPresentacion);
-                usado[pres.ProductoId] = usado.GetValueOrDefault(pres.ProductoId) + (item.Cantidad * pres.CantidadUnidadesBase);
-                if (usado[pres.ProductoId] > libre.Value!.DisponibleBase + propias)
+                var propias = anteriores.Where(linea => linea.ProductoId == item.ProductoId && linea.ReservaHasta > ahora).Sum(linea => linea.CantidadAceptada * linea.UnidadesPorPresentacion);
+                usado[item.ProductoId] = usado.GetValueOrDefault(item.ProductoId) + (item.Cantidad * nueva.Value!.UnidadesPorPresentacion);
+                if (usado[item.ProductoId] > libre.Value!.DisponibleBase + propias)
                 {
                     return Result.Failure(Error.Validation("Transferencia.StockInsuficiente", "Not enough available stock."));
                 }

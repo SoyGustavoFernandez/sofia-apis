@@ -32,20 +32,21 @@ public class TransferenciaFaltanteIntegrationTests : BaseIntegrationTest
         await DbContext.LotesEnSucursal.AsNoTracking().Where(i => i.SucursalId == sucursalId && i.LoteId == loteId).Select(i => i.CantidadFisica).SingleOrDefaultAsync();
 
     [Theory]
-    [InlineData(8)]
-    [InlineData(0)]
-    public async Task CerrarDiferencia_ShouldReturnTheMissingUnitsToTheSendingBranch(int recibidas)
+    [InlineData(8, false)]
+    [InlineData(0, false)]
+    [InlineData(8, true)]
+    public async Task CerrarDiferencia_ShouldReturnTheMissingUnitsToTheSendingBranch(int recibidas, bool enUnidadBase)
     {
         var origen = await _seeder.SeedSucursalAsync();
         var destino = await _seeder.SeedSucursalAsync();
         var medicamento = await _seeder.SeedMedicamentoAsync("Producto transferencia");
         var lote = await _seeder.SeedLoteAsync(medicamento.Id, origen.SucursalId, 20m);
-        var presentacion = await _seeder.SeedPresentacionAsync(medicamento.Id, "Unidad", 1m, 10m);
+        Guid? presentacionId = enUnidadBase ? null : (await _seeder.SeedPresentacionAsync(medicamento.Id, "Unidad", 1m, 10m)).Id;
 
         Actuar(destino);
-        var pedido = await Sender.Send(new SolicitarTransferenciaCommand(origen.SucursalId, true, [new CantidadPresentacionDto(presentacion.Id, 10m)]));
+        var pedido = await Sender.Send(new SolicitarTransferenciaCommand(origen.SucursalId, true, [new CantidadPresentacionDto(medicamento.Id, presentacionId, 10m)]));
         Actuar(origen);
-        _ = (await Sender.Send(new AceptarTransferenciaCommand(pedido.Value, [new CantidadPresentacionDto(presentacion.Id, 10m)]))).IsSuccess.Should().BeTrue();
+        _ = (await Sender.Send(new AceptarTransferenciaCommand(pedido.Value, [new CantidadPresentacionDto(medicamento.Id, presentacionId, 10m)]))).IsSuccess.Should().BeTrue();
         _ = (await Sender.Send(new DespacharTransferenciaCommand(pedido.Value, [new LoteDespachoDto(lote.Id, 10m)]))).IsSuccess.Should().BeTrue();
         Actuar(destino);
         _ = (await Sender.Send(new RecibirTransferenciaCommand(pedido.Value, [new RecepcionLoteInputDto(lote.Id, recibidas)]))).IsSuccess.Should().BeTrue();

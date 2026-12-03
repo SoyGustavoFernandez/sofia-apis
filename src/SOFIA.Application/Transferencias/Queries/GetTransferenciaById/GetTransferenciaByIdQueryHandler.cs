@@ -51,9 +51,10 @@ public class GetTransferenciaByIdQueryHandler(
 
         var solicitud = await (from linea in context.LineasSolicitudTransferencia
                                join medicamento in context.Medicamentos on linea.ProductoId equals medicamento.Id
-                               join presentacion in context.PresentacionesVenta on linea.PresentacionId equals presentacion.Id
+                               join unidad in context.UnidadesMedida on medicamento.UnidadBaseId equals unidad.Id
+                               from presentacion in context.PresentacionesVenta.Where(p => p.Id == linea.PresentacionId).DefaultIfEmpty()
                                where linea.TransferenciaId == entity.Id
-                               select new LineaSolicitadaDto(linea.ProductoId, linea.PresentacionId, medicamento.NombreComercial, presentacion.Descripcion,
+                               select new LineaSolicitadaDto(linea.ProductoId, linea.PresentacionId, medicamento.NombreComercial, presentacion == null ? unidad.Descripcion : presentacion.Descripcion,
                                    linea.UnidadesPorPresentacion, linea.CantidadSolicitada, linea.CantidadAceptada)).ToListAsync(cancellationToken);
         var retorno = await context.Transferencias.Where(cab => cab.TransferenciaOriginalId == entity.Id).OrderByDescending(cab => cab.CreatedAt).FirstOrDefaultAsync(cancellationToken);
         var dto = new TransferenciaDto(

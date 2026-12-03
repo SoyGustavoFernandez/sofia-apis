@@ -37,26 +37,20 @@ public sealed class SolicitarTransferenciaCommandHandler(IApplicationDbContext c
         var usado = new Dictionary<Guid, decimal>();
         foreach (var item in request.Lineas)
         {
-            var presentacion = await context.PresentacionesVenta.SingleOrDefaultAsync(pres => pres.Id == item.PresentacionId, cancellationToken);
-            if (presentacion is null)
-            {
-                return Result.Failure<Guid>(Error.NotFound("Transferencia.PresentacionNotFound", "Presentation not found."), 404);
-            }
-
-            var linea = LineaSolicitudTransferencia.Crear(cabecera.Value!.Id, presentacion, item.Cantidad);
+            var linea = await LineaSolicitudFactory.CrearAsync(context, cabecera.Value!.Id, item, cancellationToken);
             if (linea.IsFailure)
             {
-                return Result.Failure<Guid>(linea.Error);
+                return Result.Failure<Guid>(linea.Error, linea.Error.Code.EndsWith("NotFound", StringComparison.Ordinal) ? 404 : 400);
             }
 
-            var disponible = await disponibilidad.Handle(new(origen, item.PresentacionId), cancellationToken);
+            var disponible = await disponibilidad.Handle(new(origen, item.ProductoId, item.PresentacionId), cancellationToken);
             if (disponible.IsFailure)
             {
                 return Result.Failure<Guid>(disponible.Error, disponible.StatusCode);
             }
 
-            usado[presentacion.ProductoId] = usado.GetValueOrDefault(presentacion.ProductoId) + (item.Cantidad * presentacion.CantidadUnidadesBase);
-            if (usado[presentacion.ProductoId] > disponible.Value!.DisponibleBase)
+            usado[item.ProductoId] = usado.GetValueOrDefault(item.ProductoId) + (item.Cantidad * linea.Value!.UnidadesPorPresentacion);
+            if (usado[item.ProductoId] > disponible.Value!.DisponibleBase)
             {
                 return Result.Failure<Guid>(Error.Validation("Transferencia.StockInsuficiente", "Not enough available stock."));
             }

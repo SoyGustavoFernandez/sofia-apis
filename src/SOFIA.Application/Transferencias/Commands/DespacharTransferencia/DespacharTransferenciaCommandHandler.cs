@@ -100,9 +100,7 @@ public class DespacharTransferenciaCommandHandler(
         }
 
         // 3. Modificar estado en la entidad
-        var dispatchResult = transferencia.SucursalIniciadoraId.HasValue
-            ? await PrepararAsync(transferencia, request.Lotes, cancellationToken)
-            : transferencia.Despachar();
+        var dispatchResult = await PrepararAsync(transferencia, request.Lotes, cancellationToken);
         if (dispatchResult.IsFailure)
         {
             return dispatchResult;

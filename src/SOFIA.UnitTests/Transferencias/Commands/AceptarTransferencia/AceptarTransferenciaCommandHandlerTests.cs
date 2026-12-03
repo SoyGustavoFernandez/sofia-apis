@@ -34,7 +34,7 @@ public class AceptarTransferenciaCommandHandlerTests
         var saldo = new Mock<IRequestHandler<GetDisponibilidadTransferenciaQuery, Result<DisponibilidadTransferenciaDto>>>();
         _ = saldo.Setup(query => query.Handle(It.IsAny<GetDisponibilidadTransferenciaQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success(new DisponibilidadTransferenciaDto(10, 1)));
         var handler = new AceptarTransferenciaCommandHandler(db.Object, user.Object, saldo.Object);
-        var resultado = await handler.Handle(new(cab.Id, [new(unidad.Id, 6), new(caja.Id, cajas)]), CancellationToken.None);
+        var resultado = await handler.Handle(new(cab.Id, [new(producto, unidad.Id, 6), new(producto, caja.Id, cajas)]), CancellationToken.None);
         _ = resultado.IsSuccess.Should().Be(permitido);
         db.Verify(ctx => ctx.SaveChangesAsync(It.IsAny<CancellationToken>()), permitido ? Times.Once() : Times.Never());
     }

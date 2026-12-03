@@ -64,7 +64,7 @@ public class VentaDetalleFactoryTests
     public async Task BuildAsync_ReservaActiva_RespetaDisponible(int cantidad, bool permitido)
     {
         SetupMocks(CondicionVenta.VentaLibreOTC);
-        var cabecera = Transferencia.Create(_sucursalId, Guid.NewGuid(), Guid.NewGuid(), [DetalleTransferencia.Create(_loteOtcId, 6).Value!]).Value!;
+        var cabecera = Transferencia.Solicitar(_sucursalId, Guid.NewGuid(), _sucursalId, Guid.NewGuid(), DateTimeOffset.UtcNow).Value!;
         var presentacion = PresentacionVenta.Create(_productoOtcId, Guid.NewGuid(), "Caja", 2, 1).Value!;
         var linea = LineaSolicitudTransferencia.Crear(cabecera.Id, presentacion, 3).Value!;
         _ = linea.Reservar(3, 20, DateTimeOffset.UtcNow).IsSuccess.Should().BeTrue();

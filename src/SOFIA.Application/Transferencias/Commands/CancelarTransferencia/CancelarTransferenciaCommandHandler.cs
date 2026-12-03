@@ -40,6 +40,15 @@ public class CancelarTransferenciaCommandHandler(
             return resultado;
         }
 
+        if (request.CerrarDiferencia)
+        {
+            var devolucion = await DevolverFaltanteAsync(transferencia, cancellationToken);
+            if (devolucion.IsFailure)
+            {
+                return devolucion;
+            }
+        }
+
         var lineas = await context.LineasSolicitudTransferencia.Where(linea => linea.TransferenciaId == transferencia.Id && linea.ReservaHasta != null).ToListAsync(cancellationToken);
         foreach (var linea in lineas)
         {
@@ -47,6 +56,37 @@ public class CancelarTransferenciaCommandHandler(
         }
 
         _ = await context.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    // Units that never arrived go back to the branch that sent them, saved together with the closing
+    private async Task<Result> DevolverFaltanteAsync(Transferencia transferencia, CancellationToken cancellationToken)
+    {
+        foreach (var detalle in transferencia.Detalles)
+        {
+            var faltante = detalle.CantidadEnviada - (detalle.CantidadRecibida ?? 0);
+            if (faltante <= 0)
+            {
+                continue;
+            }
+
+            var inventario = await context.LotesEnSucursal
+                .FirstOrDefaultAsync(x => x.LoteId == detalle.LoteId && x.SucursalId == transferencia.SucursalOrigenId, cancellationToken);
+            if (inventario != null)
+            {
+                inventario.AddStock(faltante);
+                continue;
+            }
+
+            var nuevo = InventarioSucursal.Create(transferencia.SucursalOrigenId, detalle.LoteId, faltante);
+            if (nuevo.IsFailure)
+            {
+                return Result.Failure(nuevo.Error);
+            }
+
+            _ = context.LotesEnSucursal.Add(nuevo.Value!);
+        }
+
         return Result.Success();
     }
 }

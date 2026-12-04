@@ -257,6 +257,22 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
     }
 
     [Fact]
+    public async Task PasswordRecovery_ShouldResetThePasswordOfAnExpiredCompany_WhileLoginStaysBlocked()
+    {
+        var (usuario, _) = await RegistrarEmpresaAnonimaAsync();
+        var cuenta = await DbContext.Cuentas.IgnoreQueryFilters().AsNoTracking().SingleAsync(c => c.NombreUsuario == usuario);
+        _ = await DbContext.Database.ExecuteSqlAsync($"UPDATE Empresas SET FechaVencimiento = {DateTimeOffset.UtcNow.AddDays(-1)} WHERE Empresa_ID = {cuenta.TenantId}");
+        DbContext.ChangeTracker.Clear();
+
+        var (token, _) = await SolicitarRecuperacionAsync(usuario);
+        var reset = await Sender.Send(new ResetPasswordCommand(usuario, token, "NuevaClave123!"));
+        var login = await Sender.Send(new LoginCommand(usuario, "NuevaClave123!"));
+
+        _ = reset.IsSuccess.Should().BeTrue();
+        _ = login.Error.Code.Should().Be("Auth.EmpresaNoVigente", because: "a new password does not reactivate the subscription");
+    }
+
+    [Fact]
     public async Task ForgotPassword_ShouldSendNothing_WhenTheEmployeeHasNoEmail()
     {
         var (usuario, _) = await RegistrarEmpresaAnonimaAsync();

@@ -24,15 +24,23 @@ public class ForgotPasswordCommandHandler(
             .Where(c => !c.IsDeleted && c.CuentaActiva && c.Empleado != null && !c.Empleado.IsDeleted && c.Empleado.Email == email)
             .ToListAsync(cancellationToken);
 
-        // Companies without an active subscription get no token, but the same response
-        var pendientes = new List<(Cuenta Cuenta, string Token)>();
+        var ids = cuentas.Select(c => c.TenantId.GetValueOrDefault()).ToList();
+        var empresas = await context.Empresas
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(e => ids.Contains(e.Id) && !e.IsDeleted)
+            .ToDictionaryAsync(e => e.Id, e => e.Nombre, cancellationToken);
+
+        // Expired or suspended companies also get a link: login still rejects them, but they can come back
+        var pendientes = new List<(Cuenta Cuenta, string Empresa, string Token)>();
         foreach (var cuenta in cuentas)
         {
-            if (await context.PuedeOperarAsync(cuenta, cancellationToken))
+            var existe = empresas.TryGetValue(cuenta.TenantId.GetValueOrDefault(), out var empresa);
+            if (existe || cuenta.EsAdminPlataforma)
             {
                 var (rawToken, tokenHash) = TokenHasher.GenerateRecoveryToken();
                 cuenta.GenerateRecoveryToken(tokenHash);
-                pendientes.Add((cuenta, rawToken));
+                pendientes.Add((cuenta, empresa ?? "SOFIA", rawToken));
             }
         }
 
@@ -46,19 +54,11 @@ public class ForgotPasswordCommandHandler(
         return Result.Success();
     }
 
-    private async Task EnviarEnlacesAsync(List<(Cuenta Cuenta, string Token)> pendientes, CancellationToken cancellationToken)
+    private async Task EnviarEnlacesAsync(List<(Cuenta Cuenta, string Empresa, string Token)> pendientes, CancellationToken cancellationToken)
     {
-        var ids = pendientes.Select(p => p.Cuenta.TenantId.GetValueOrDefault()).ToList();
-        var empresas = await context.Empresas
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(e => ids.Contains(e.Id))
-            .ToDictionaryAsync(e => e.Id, e => e.Nombre, cancellationToken);
-
-        foreach (var (cuenta, token) in pendientes)
+        foreach (var (cuenta, empresa, token) in pendientes)
         {
             var empleado = cuenta.Empleado!;
-            var empresa = empresas.GetValueOrDefault(cuenta.TenantId.GetValueOrDefault(), "SOFIA");
             var enlace = frontendLinks.PasswordReset(token, cuenta.NombreUsuario);
             var message = PasswordRecoveryEmail.Build(empleado.Email!, empleado.Nombres, cuenta.NombreUsuario, empresa, enlace);
             var sent = await emailSender.SendAsync(message, cancellationToken);

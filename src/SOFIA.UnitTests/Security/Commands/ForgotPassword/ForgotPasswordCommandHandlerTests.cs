@@ -116,7 +116,7 @@ public class ForgotPasswordCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldIssueNoToken_WhenTheCompanyIsNotVigente()
+    public async Task Handle_ShouldIssueNoToken_WhenTheCompanyNoLongerExists()
     {
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
 
@@ -128,7 +128,20 @@ public class ForgotPasswordCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldIssueAToken_WhenThePlatformOperatorsCompanyIsNotVigente()
+    public async Task Handle_ShouldIssueAToken_WhenTheCompanyIsSuspended()
+    {
+        var empresa = EmpresaFactory.WithId(TenantId);
+        empresa.Suspender();
+        _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa> { empresa }.BuildMockDbSet().Object);
+
+        _ = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
+
+        _ = _cuenta.RecoveryToken.Should().NotBeNull(because: "login still rejects the company, and it may want to come back");
+        _ = _sent.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldIssueAToken_WhenThePlatformOperatorsCompanyNoLongerExists()
     {
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
         _ = _cuenta.AsPlatformOperator();

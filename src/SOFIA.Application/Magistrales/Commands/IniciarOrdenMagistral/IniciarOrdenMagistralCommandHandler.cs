@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Inventarios.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 
@@ -70,7 +71,7 @@ public class IniciarOrdenMagistralCommandHandler(IApplicationDbContext dbContext
                 return Result.Failure<Guid>(Error.NotFound("Inventario.NotFound", $"Inventario ID {dto.InventarioSucursalId} no encontrado."), 404);
             }
 
-            var insumoResult = ValidateInsumo(inventario, dto, ahora);
+            var insumoResult = await ValidateDisponibleAsync(inventario, dto, sucursalId, ahora, cancellationToken);
             if (insumoResult.IsFailure)
             {
                 return Result.Failure<Guid>(insumoResult.Error);
@@ -102,6 +103,19 @@ public class IniciarOrdenMagistralCommandHandler(IApplicationDbContext dbContext
         _ = await dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success(orden!.Id);
+    }
+
+    // Units promised to another branch cannot be consumed
+    private async Task<Result> ValidateDisponibleAsync(InventarioSucursal inventario, InsumoDto dto, Guid sucursalId, DateTimeOffset ahora, CancellationToken cancellationToken)
+    {
+        var insumo = ValidateInsumo(inventario, dto, ahora);
+        if (insumo.IsFailure)
+        {
+            return insumo;
+        }
+
+        var libre = await ReservasInventario.PermiteVentaAsync(dbContext, sucursalId, inventario.Lote!.ProductoId, dto.CantidadConsumida, ahora, cancellationToken, inventario.LoteId, inventario.CantidadFisica);
+        return libre ? Result.Success() : Result.Failure(Error.Validation("Inventario.StockReservado", "Stock is reserved for another branch."));
     }
 
     // Same rule as the sale flow: an input lot is usable through the end of its expiry day, and only up to the stock on hand

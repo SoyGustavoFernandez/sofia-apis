@@ -18,6 +18,7 @@ public class IniciarOrdenMagistralCommandHandlerTests
     private readonly Medicamento _producto = Medicamento.Create("MAG-001", "Crema magistral", Guid.NewGuid(), Guid.NewGuid(), CondicionVenta.VentaLibreOTC).Value!;
     private readonly List<InventarioSucursal> _inventarios = [];
     private readonly List<MagistralOrdenProduccion> _ordenes = [];
+    private readonly List<LoteInventario> _lotes = [];
     private readonly IniciarOrdenMagistralCommandHandler _handler;
 
     public IniciarOrdenMagistralCommandHandlerTests()
@@ -34,6 +35,10 @@ public class IniciarOrdenMagistralCommandHandlerTests
         _ = ordenesDbSet.Setup(d => d.Add(It.IsAny<MagistralOrdenProduccion>())).Callback<MagistralOrdenProduccion>(_ordenes.Add);
         _ = _dbContextMock.Setup(db => db.MagistralesOrdenesProduccion).Returns(ordenesDbSet.Object);
 
+        _ = _dbContextMock.Setup(db => db.Transferencias).Returns(new List<Transferencia>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(db => db.LineasSolicitudTransferencia).Returns(new List<LineaSolicitudTransferencia>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(db => db.DigemidInventarioCuarentena).Returns(new List<DigemidInventarioCuarentena>().BuildMockDbSet().Object);
+
         _handler = new IniciarOrdenMagistralCommandHandler(_dbContextMock.Object, _currentUserMock.Object);
     }
 
@@ -41,9 +46,9 @@ public class IniciarOrdenMagistralCommandHandlerTests
     private static DateTimeOffset CaducidadIniciadaHace(double horas) => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).AddHours(-horas);
 
     // Builds the stock row with its Lote navigation loaded, as the handler's Include does
-    private InventarioSucursal AddInventario(Guid sucursalId, decimal cantidad, DateTimeOffset? caducidad = null, bool conLote = true)
+    private InventarioSucursal AddInventario(Guid sucursalId, decimal cantidad, DateTimeOffset? caducidad = null, bool conLote = true, Guid? productoId = null)
     {
-        var lote = LoteInventario.Create(Guid.NewGuid(), "L-INSUMO", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
+        var lote = LoteInventario.Create(productoId ?? Guid.NewGuid(), "L-INSUMO", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
         if (caducidad.HasValue)
         {
             typeof(LoteInventario).GetProperty(nameof(LoteInventario.FechaCaducidad))!.SetValue(lote, caducidad.Value);
@@ -56,7 +61,54 @@ public class IniciarOrdenMagistralCommandHandlerTests
         }
 
         _inventarios.Add(inventario);
+        _lotes.Add(lote);
+        _ = _dbContextMock.Setup(db => db.LotesInventario).Returns(_lotes.BuildMockDbSet().Object);
         return inventario;
+    }
+
+    // An accepted request from another branch: the units stay on the shelf but are promised
+    private void Reservar(Guid productoId, decimal cantidad)
+    {
+        var cabecera = Transferencia.Solicitar(_sucursalId, Guid.NewGuid(), _sucursalId, Guid.NewGuid(), DateTimeOffset.UtcNow).Value!;
+        var presentacion = PresentacionVenta.Create(productoId, Guid.NewGuid(), "Unidad", 1, 1).Value!;
+        var linea = LineaSolicitudTransferencia.Crear(cabecera.Id, presentacion, cantidad).Value!;
+        _ = linea.Reservar(cantidad, cantidad, DateTimeOffset.UtcNow).IsSuccess.Should().BeTrue();
+        _ = _dbContextMock.Setup(db => db.Transferencias).Returns(new List<Transferencia> { cabecera }.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(db => db.LineasSolicitudTransferencia).Returns(new List<LineaSolicitudTransferencia> { linea }.BuildMockDbSet().Object);
+    }
+
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    public async Task Handle_ShouldOnlyConsumeUnitsNotReservedForAnotherBranch(int cantidad, bool permitido)
+    {
+        var productoId = Guid.NewGuid();
+        var inventario = AddInventario(_sucursalId, 100m, productoId: productoId);
+        Reservar(productoId, 80);
+
+        var result = await _handler.Handle(Command(inventario.Id, cantidad), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().Be(permitido);
+        _ = inventario.CantidadFisica.Should().Be(permitido ? 100m - cantidad : 100m);
+        _ = _ordenes.Should().HaveCount(permitido ? 1 : 0);
+        if (!permitido)
+        {
+            _ = result.Error.Code.Should().Be("Inventario.StockReservado");
+        }
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCountEarlierInputsOfTheSameProductAgainstTheReservation()
+    {
+        var productoId = Guid.NewGuid();
+        var primero = AddInventario(_sucursalId, 50m, productoId: productoId);
+        var segundo = AddInventario(_sucursalId, 50m, productoId: productoId);
+        Reservar(productoId, 80);
+
+        var result = await _handler.Handle(new IniciarOrdenMagistralCommand(null, _producto.Id, 10, [new(primero.Id, 15), new(segundo.Id, 6)]), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Inventario.StockReservado", because: "only 20 units are free between both lots");
+        _dbContextMock.Verify(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private IniciarOrdenMagistralCommand Command(Guid inventarioId, decimal cantidad, Guid? recetaId = null) =>

@@ -265,7 +265,7 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
         DbContext.ChangeTracker.Clear();
         var antes = Factory.EmailSender.Messages.Count;
 
-        var result = await Sender.Send(new ForgotPasswordCommand(usuario));
+        var result = await Sender.Send(new ForgotPasswordCommand($"{usuario}@sofia.test"));
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = Factory.EmailSender.Messages.Count.Should().Be(antes);
@@ -278,7 +278,7 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
     {
         var (usuario, _) = await RegistrarEmpresaAnonimaAsync();
 
-        var result = await Sender.Send(new ForgotPasswordCommand(usuario));
+        var result = await Sender.Send(new ForgotPasswordCommand($"{usuario}@sofia.test"));
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = Factory.EmailSender.Messages.Should().ContainSingle(m => m.To == $"{usuario}@sofia.test");
@@ -309,7 +309,7 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
         _ = await DbContext.Empleados.IgnoreQueryFilters().Where(e => e.Id == empleadoId).ExecuteUpdateAsync(s => s.SetProperty(e => e.Email, email));
         DbContext.ChangeTracker.Clear();
 
-        var forgot = await Sender.Send(new ForgotPasswordCommand(usuario));
+        var forgot = await Sender.Send(new ForgotPasswordCommand(email));
         _ = forgot.IsSuccess.Should().BeTrue();
 
         var message = Factory.EmailSender.Messages.Should().ContainSingle(m => m.To == email).Subject;

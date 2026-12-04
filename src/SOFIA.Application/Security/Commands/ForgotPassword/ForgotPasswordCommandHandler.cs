@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Entities;
 
 namespace SOFIA.Application.Security.Commands.ForgotPassword;
 
@@ -15,20 +16,51 @@ public class ForgotPasswordCommandHandler(
 {
     public async Task<Result> Handle(ForgotPasswordCommand request, CancellationToken cancellationToken)
     {
-        var cuenta = await context.Cuentas
+        var email = request.Email.Trim();
+        // The same email may own one account in each of several companies
+        var cuentas = await context.Cuentas
             .IgnoreQueryFilters([QueryFilters.Tenant])
             .Include(c => c.Empleado)
-            .FirstOrDefaultAsync(c => c.NombreUsuario == request.NombreUsuario && !c.IsDeleted, cancellationToken);
+            .Where(c => !c.IsDeleted && c.CuentaActiva && c.Empleado != null && !c.Empleado.IsDeleted && c.Empleado.Email == email)
+            .ToListAsync(cancellationToken);
 
-        // Inactive accounts, employees without email and companies without an active subscription get no token, but the same response
-        if (cuenta is { CuentaActiva: true, Empleado: { IsDeleted: false, Email: { } email } }
-            && await context.PuedeOperarAsync(cuenta, cancellationToken))
+        // Companies without an active subscription get no token, but the same response
+        var pendientes = new List<(Cuenta Cuenta, string Token)>();
+        foreach (var cuenta in cuentas)
         {
-            var (rawToken, tokenHash) = TokenHasher.GenerateRecoveryToken();
-            cuenta.GenerateRecoveryToken(tokenHash);
-            _ = await context.SaveChangesAsync(cancellationToken);
+            if (await context.PuedeOperarAsync(cuenta, cancellationToken))
+            {
+                var (rawToken, tokenHash) = TokenHasher.GenerateRecoveryToken();
+                cuenta.GenerateRecoveryToken(tokenHash);
+                pendientes.Add((cuenta, rawToken));
+            }
+        }
 
-            var message = PasswordRecoveryEmail.Build(email, cuenta.Empleado.Nombres, cuenta.NombreUsuario, frontendLinks.PasswordReset(rawToken, cuenta.NombreUsuario));
+        if (pendientes.Count > 0)
+        {
+            _ = await context.SaveChangesAsync(cancellationToken);
+            await EnviarEnlacesAsync(pendientes, cancellationToken);
+        }
+
+        // Always succeed — never reveal whether the account exists (prevents user enumeration).
+        return Result.Success();
+    }
+
+    private async Task EnviarEnlacesAsync(List<(Cuenta Cuenta, string Token)> pendientes, CancellationToken cancellationToken)
+    {
+        var ids = pendientes.Select(p => p.Cuenta.TenantId.GetValueOrDefault()).ToList();
+        var empresas = await context.Empresas
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(e => ids.Contains(e.Id))
+            .ToDictionaryAsync(e => e.Id, e => e.Nombre, cancellationToken);
+
+        foreach (var (cuenta, token) in pendientes)
+        {
+            var empleado = cuenta.Empleado!;
+            var empresa = empresas.GetValueOrDefault(cuenta.TenantId.GetValueOrDefault(), "SOFIA");
+            var enlace = frontendLinks.PasswordReset(token, cuenta.NombreUsuario);
+            var message = PasswordRecoveryEmail.Build(empleado.Email!, empleado.Nombres, cuenta.NombreUsuario, empresa, enlace);
             var sent = await emailSender.SendAsync(message, cancellationToken);
             if (sent.IsFailure)
             {
@@ -36,8 +68,5 @@ public class ForgotPasswordCommandHandler(
                 logger.LogWarning("Password recovery email for account {CuentaId} could not be sent: {ErrorCode}", cuenta.Id, sent.Error.Code);
             }
         }
-
-        // Always succeed — never reveal whether the account exists (prevents user enumeration).
-        return Result.Success();
     }
 }

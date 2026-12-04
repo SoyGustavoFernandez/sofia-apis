@@ -41,7 +41,7 @@ public class ForgotPasswordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldStoreOnlyATokenHash_WhenAccountIsActive()
     {
-        var result = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = _cuenta.RecoveryToken.Should().MatchRegex("^[0-9A-F]{64}$", because: "only the SHA-256 hash of the token is stored");
@@ -52,10 +52,10 @@ public class ForgotPasswordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldIssueADifferentTokenEachTime()
     {
-        _ = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        _ = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
         var first = _cuenta.RecoveryToken;
 
-        _ = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        _ = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = _cuenta.RecoveryToken.Should().NotBe(first);
     }
@@ -63,7 +63,7 @@ public class ForgotPasswordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldEmailTheEmployeeAFragmentLinkWithTheRawToken_WhenAccountIsActive()
     {
-        _ = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        _ = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         var message = _sent.Should().ContainSingle().Subject;
         _ = message.To.Should().Be("ana@farmacia.pe");
@@ -78,10 +78,10 @@ public class ForgotPasswordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldIssueNoToken_ButSameResponse_WhenAccountIsInactive()
     {
-        var unknownResult = await _handler.Handle(new ForgotPasswordCommand("no-existe"), CancellationToken.None);
+        var unknownResult = await _handler.Handle(new ForgotPasswordCommand("nadie@farmacia.pe"), CancellationToken.None);
         _cuenta.ToggleActive();
 
-        var result = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = result.Should().BeEquivalentTo(unknownResult, because: "the response must not reveal the account state");
@@ -96,7 +96,7 @@ public class ForgotPasswordCommandHandlerTests
         var sinCorreo = CuentaFactory.WithBaseBranch(TenantId, TenantId, usuario: "sincorreo");
         _ = _dbContextMock.Setup(c => c.Cuentas).Returns(new List<Cuenta> { sinCorreo }.BuildMockDbSet().Object);
 
-        var result = await _handler.Handle(new ForgotPasswordCommand("sincorreo"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = sinCorreo.RecoveryToken.Should().BeNull();
@@ -108,7 +108,7 @@ public class ForgotPasswordCommandHandlerTests
     {
         _cuenta.Empleado!.IsDeleted = true;
 
-        var result = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = _cuenta.RecoveryToken.Should().BeNull();
@@ -120,7 +120,7 @@ public class ForgotPasswordCommandHandlerTests
     {
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
 
-        var result = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = _cuenta.RecoveryToken.Should().BeNull();
@@ -133,11 +133,29 @@ public class ForgotPasswordCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
         _ = _cuenta.AsPlatformOperator();
 
-        var result = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = _cuenta.RecoveryToken.Should().NotBeNull(because: "an operator locked out by a forgotten password has no one to ask");
         _ = _sent.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSendOneLinkPerAccountNamingItsCompany_WhenTheEmailIsInSeveralCompanies()
+    {
+        var otroTenant = Guid.NewGuid();
+        var otra = CuentaFactory.WithBaseBranch(otroTenant, otroTenant, usuario: "ana.otra", email: "ana@farmacia.pe");
+        var empresas = new List<Empresa> { EmpresaFactory.WithId(TenantId), EmpresaFactory.WithId(otroTenant) };
+        _ = _dbContextMock.Setup(c => c.Cuentas).Returns(new List<Cuenta> { _cuenta, otra }.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.Empresas).Returns(empresas.BuildMockDbSet().Object);
+
+        _ = await _handler.Handle(new ForgotPasswordCommand(" ana@farmacia.pe "), CancellationToken.None);
+
+        _ = _sent.Should().HaveCount(2);
+        _ = _sent[0].TextBody.Should().Contain("usuario usuario de la empresa " + empresas[0].Nombre);
+        _ = _sent[1].TextBody.Should().Contain("usuario ana.otra de la empresa " + empresas[1].Nombre);
+        _ = otra.RecoveryToken.Should().NotBeNull().And.NotBe(_cuenta.RecoveryToken);
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -146,7 +164,7 @@ public class ForgotPasswordCommandHandlerTests
         _ = _emailSenderMock.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(Error.Failure("Email.SendFailed", "The email could not be sent.")));
 
-        var result = await _handler.Handle(new ForgotPasswordCommand("usuario"), CancellationToken.None);
+        var result = await _handler.Handle(new ForgotPasswordCommand("ana@farmacia.pe"), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue(because: "a delivery failure must not reveal that the account exists");
         _ = _cuenta.RecoveryToken.Should().NotBeNull();

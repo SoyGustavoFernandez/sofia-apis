@@ -5,4 +5,4 @@ using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.Security.Commands.ForgotPassword;
 
-public record ForgotPasswordCommand(string NombreUsuario) : ICommand;
+public record ForgotPasswordCommand(string Email) : ICommand;

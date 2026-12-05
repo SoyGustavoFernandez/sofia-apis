@@ -1,0 +1,103 @@
+using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
+using SOFIA.Application.Sunat;
+using SOFIA.Infrastructure.Sunat;
+
+namespace SOFIA.IntegrationTests.Sunat;
+
+public class SecretosSunatTests
+{
+    private static readonly Guid Company = Guid.NewGuid();
+
+    private static SecretosSunat Build(string? key = null) => new(Options.Create(new SunatBillingOptions
+    {
+        EncryptionKey = key ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+    }));
+
+    private static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+    [Theory]
+    [InlineData(PropositoSecretoSunat.ApiKey)]
+    [InlineData(PropositoSecretoSunat.WebhookSecret)]
+    public void Descifrar_SameCompanyAndPurpose_ReturnsTheSecret(PropositoSecretoSunat purpose)
+    {
+        var secrets = Build();
+        var secret = NewSecret();
+
+        var encrypted = secrets.Cifrar(secret, Company, purpose).Value;
+
+        _ = encrypted.Should().StartWith("v1.").And.NotContain(secret);
+        _ = secrets.Descifrar(encrypted, Company, purpose).Value.Should().Be(secret);
+    }
+
+    [Fact]
+    public void Cifrar_SameSecretTwice_UsesADifferentNonce()
+    {
+        var secrets = Build();
+        var secret = NewSecret();
+
+        var first = secrets.Cifrar(secret, Company, PropositoSecretoSunat.ApiKey).Value;
+        var second = secrets.Cifrar(secret, Company, PropositoSecretoSunat.ApiKey).Value;
+
+        _ = first.Should().NotBe(second);
+    }
+
+    [Fact]
+    public void Descifrar_OtherCompanyPurposeOrKey_Fails()
+    {
+        var secrets = Build();
+        var encrypted = secrets.Cifrar(NewSecret(), Company, PropositoSecretoSunat.ApiKey).Value!;
+
+        var results = new[]
+        {
+            secrets.Descifrar(encrypted, Guid.NewGuid(), PropositoSecretoSunat.ApiKey),
+            secrets.Descifrar(encrypted, Company, PropositoSecretoSunat.WebhookSecret),
+            Build().Descifrar(encrypted, Company, PropositoSecretoSunat.ApiKey)
+        };
+
+        _ = results.Should().OnlyContain(r => r.IsFailure && r.Error.Code == "Sunat.Secreto.Invalido");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    [InlineData(-1)]
+    public void Descifrar_TamperedByte_Fails(int position)
+    {
+        var secrets = Build();
+        var data = Convert.FromBase64String(secrets.Cifrar(NewSecret(), Company, PropositoSecretoSunat.ApiKey).Value![3..]);
+        data[position < 0 ? data.Length - 1 : position] ^= 1;
+
+        var result = secrets.Descifrar("v1." + Convert.ToBase64String(data), Company, PropositoSecretoSunat.ApiKey);
+
+        _ = result.Error.Code.Should().Be("Sunat.Secreto.Invalido");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("plain")]
+    [InlineData("v1.")]
+    [InlineData("v1.not base64")]
+    [InlineData("v1.AAAA")]
+    public void Descifrar_Garbage_Fails(string value) =>
+        Build().Descifrar(value, Company, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Secreto.Invalido");
+
+    [Fact]
+    public void Cifrar_WithoutKey_Fails()
+    {
+        var secrets = Build(string.Empty);
+
+        _ = secrets.Cifrar(NewSecret(), Company, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Cifrado.NoConfigurado");
+        _ = secrets.Descifrar("v1.AAAA", Company, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Cifrado.NoConfigurado");
+    }
+
+    [Fact]
+    public void Cifrar_EmptyOrTooLongSecret_Fails()
+    {
+        var secrets = Build();
+
+        _ = secrets.Cifrar(" ", Company, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Secreto.Requerido");
+        _ = secrets.Cifrar("a", Guid.Empty, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Secreto.Requerido");
+        _ = secrets.Cifrar(new string('a', 800), Company, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Secreto.DemasiadoLargo");
+    }
+}

@@ -1,3 +1,4 @@
+using SOFIA.Application.Sunat.Queries.GetSunatEstadoVenta;
 using SOFIA.Application.Ventas.Commands.ActualizarVentaPendiente;
 using SOFIA.Application.Ventas.Commands.AnularVenta;
 using SOFIA.Application.Ventas.Commands.CompletarVenta;
@@ -6,6 +7,7 @@ using SOFIA.Application.Ventas.Queries.GetConfiguracionVenta;
 using SOFIA.Application.Ventas.Queries.GetLotesDisponiblesVenta;
 using SOFIA.Application.Ventas.Queries.GetPresentacionesProductoVenta;
 using SOFIA.Application.Ventas.Queries.GetVentaById;
+using SOFIA.Application.Ventas.Common;
 using SOFIA.Application.Ventas.Queries.GetVentas;
 using SOFIA.Domain.Enums;
 using SOFIA.Infrastructure.Excel;
@@ -31,6 +33,16 @@ public class VentasController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetById(Guid id)
     {
         var result = await sender.Send(new GetVentaByIdQuery(id));
+
+        return result.ToActionResult();
+    }
+
+    // Every comprobante of the sale with its delivery to SUNAT and the branch print format
+    [HasPermission("Ventas", "Leer")]
+    [HttpGet("{id:guid}/sunat")]
+    public async Task<IActionResult> GetEstadoSunat(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetSunatEstadoVentaQuery(id), cancellationToken);
 
         return result.ToActionResult();
     }
@@ -85,7 +97,7 @@ public class VentasController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}/completar")]
     public async Task<IActionResult> Completar(Guid id, [FromBody] CompletarVentaBody body)
     {
-        var result = await sender.Send(new CompletarVentaCommand(id, body.Pagos, body.Detalles, body.ClienteId, body.AseguradoraId, body.MontoCubiertoSeguro, body.RecetaVerificada));
+        var result = await sender.Send(new CompletarVentaCommand(id, body.Pagos, body.Detalles, body.ClienteId, body.AseguradoraId, body.MontoCubiertoSeguro, body.RecetaVerificada, body.TipoComprobante, body.ClienteFactura));
 
         return result.ToActionResult();
     }
@@ -153,7 +165,9 @@ public record CompletarVentaBody(
     Guid? ClienteId,
     Guid? AseguradoraId,
     decimal? MontoCubiertoSeguro,
-    bool RecetaVerificada = false);
+    bool RecetaVerificada = false,
+    TipoComprobante? TipoComprobante = null,
+    ClienteFacturaDto? ClienteFactura = null);
 
 public record ActualizarVentaPendienteBody(
     List<CreateVentaDetailDto> Detalles,

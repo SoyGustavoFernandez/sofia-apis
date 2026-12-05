@@ -8,6 +8,8 @@ using SOFIA.Application.Empresas.Commands.UpdateEmpresa;
 using SOFIA.Application.Empresas.Queries.GetEmpresaById;
 using SOFIA.Application.Empresas.Queries.GetEmpresas;
 using SOFIA.Application.Security;
+using SOFIA.Application.Sunat.Commands.GuardarConfiguracionSunat;
+using SOFIA.Application.Sunat.Queries.GetConfiguracionSunat;
 using SOFIA.Domain.Entities;
 using SOFIA.Infrastructure.Excel;
 
@@ -107,6 +109,24 @@ public class EmpresasController(ISender sender) : ControllerBase
         return result.ToActionResult();
     }
 
+    // Never returns the secrets, only whether each one is stored
+    [Authorize(Policy = PlataformaAdminPolicy.Name)]
+    [HttpGet("{id:guid}/facturacion-sunat")]
+    public async Task<IActionResult> GetFacturacionSunat(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetConfiguracionSunatQuery(id), cancellationToken);
+        return result.ToActionResult();
+    }
+
+    [Authorize(Policy = PlataformaAdminPolicy.Name)]
+    [HttpPut("{id:guid}/facturacion-sunat")]
+    public async Task<IActionResult> GuardarFacturacionSunat(Guid id, [FromBody] FacturacionSunatRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GuardarConfiguracionSunatCommand(id, request.ApiKey, request.WebhookSecret, request.Habilitado, request.DesdeUtc), cancellationToken);
+        return result.ToActionResult();
+    }
+
     [HasPermissionOrPlataforma("Empresas", "Leer")]
     [HttpPost("exportar")]
     public async Task<IActionResult> Exportar([FromBody] EmpresaExportRequest request, CancellationToken cancellationToken)
@@ -145,6 +165,8 @@ public class EmpresasController(ISender sender) : ControllerBase
     }
 
     public record SuscripcionFechaRequest(DateTimeOffset FechaVencimiento);
+
+    public record FacturacionSunatRequest(string? ApiKey, string? WebhookSecret, bool Habilitado, DateTime DesdeUtc);
 
     public record EmpresaExportRequest([ExportHeaders] string[] Headers, [ExportLabel] string YesLabel, [ExportLabel] string NoLabel, string? Nombre, EstadoEmpresa? Estado, DateTimeOffset? FechaVencimientoDesde, DateTimeOffset? FechaVencimientoHasta);
 }

@@ -10,7 +10,7 @@ public class SanitizationBehavior<TRequest, TResponse>(ISanitizer sanitizer)
     private static readonly HashSet<string> _skipProperties =
     [
         "password", "passwordhash", "token", "recoverytoken", "secretkey",
-        "hash", "newpassword", "confirmpassword"
+        "hash", "newpassword", "confirmpassword", "apikey", "webhooksecret", "firmawebhook"
     ];
 
     public Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)

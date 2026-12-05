@@ -13,4 +13,6 @@ public static class AuditTablas
     public const string SeriesFiscales = "SUNAT_Series_Fiscales";
     public const string Empresas = "Empresas";
     public const string PlataformaConfiguracionPago = "Plataforma_Configuracion_Pago";
+    public const string SunatConfiguraciones = "SUNAT_Configuracion";
+    public const string SunatEnvios = "SUNAT_Envios";
 }

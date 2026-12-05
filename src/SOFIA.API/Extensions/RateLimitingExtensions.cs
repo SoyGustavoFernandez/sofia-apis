@@ -9,6 +9,7 @@ public static class RateLimitingExtensions
     public const string SignUpPolicy = "signup";
     public const string AiPolicy = "ai-endpoints";
     public const string PublicInfoPolicy = "public-info";
+    public const string SunatWebhookPolicy = "sunat-webhook";
 
     public static IServiceCollection AddSofiaRateLimiting(this IServiceCollection services) => services.AddRateLimiter(options =>
     {
@@ -44,6 +45,14 @@ public static class RateLimitingExtensions
         _ = options.AddPolicy(PublicInfoPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIpPartition(ctx), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+        // Signed SUNAT webhooks: 120 req/min per IP, enough for bursts of the billing API and a cap for forged traffic
+        _ = options.AddPolicy(SunatWebhookPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIpPartition(ctx), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));

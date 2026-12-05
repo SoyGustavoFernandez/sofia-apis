@@ -13,6 +13,7 @@ public record UpdateMedicamentoCommand(
     Guid LaboratorioId,
     Guid UnidadBaseId,
     Domain.Enums.CondicionVenta CondicionVenta,
-    decimal PrecioVentaBase) : ICommand;
+    decimal PrecioVentaBase,
+    Domain.Enums.AfectacionIgv? AfectacionIgv = null) : ICommand;
 
 // Validator = pipeline fast-fail; entity method = domain invariant. Both layers are intentional.

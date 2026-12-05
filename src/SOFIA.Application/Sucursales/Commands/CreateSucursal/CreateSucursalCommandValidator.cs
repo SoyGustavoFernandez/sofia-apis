@@ -21,5 +21,11 @@ public class CreateSucursalCommandValidator : AbstractValidator<CreateSucursalCo
         _ = RuleFor(v => v.NumeroLicencia)
             .NotEmpty().WithMessage("Numero Licencia is required.")
             .MaximumLength(50).WithMessage("Numero Licencia must not exceed 50 characters.");
+
+        _ = RuleFor(v => v.CodigoEstablecimiento)
+            .Must(c => string.IsNullOrEmpty(c) || (c.Length == 4 && c.All(char.IsAsciiDigit))).WithMessage("The establishment code must be 4 digits.");
+
+        _ = RuleFor(v => v.FormatoImpresion)
+            .Must(f => f is null || Domain.Enums.FormatoImpresion.EsValido(f)).WithMessage("The print format must be a4, ticket80 or ticket58.");
     }
 }

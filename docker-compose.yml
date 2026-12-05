@@ -64,6 +64,8 @@ services:
       - Email__Smtp__UserName=${EMAIL_SMTP_USERNAME:-}
       - Email__Smtp__Password=${EMAIL_SMTP_PASSWORD:-}
       - Email__AzureCommunication__ConnectionString=${EMAIL_ACS_CONNECTION_STRING:-}
+      - SunatBilling__BaseUrl=${SUNAT_BILLING_BASE_URL:-}
+      - SunatBilling__EncryptionKey=${SUNAT_BILLING_ENCRYPTION_KEY:-}
     volumes:
       - sofia_logs:/app/logs
     depends_on:

@@ -17,7 +17,8 @@ public class CreateMedicamentoCommandHandler(IApplicationDbContext context) : IR
             request.LaboratorioId,
             request.UnidadBaseId,
             request.CondicionVenta,
-            request.PrecioVentaBase);
+            request.PrecioVentaBase,
+            request.AfectacionIgv ?? Domain.Enums.AfectacionIgv.Gravado);
 
         if (!result.IsSuccess)
         {

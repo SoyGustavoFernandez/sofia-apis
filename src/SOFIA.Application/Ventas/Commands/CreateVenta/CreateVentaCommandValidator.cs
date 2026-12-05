@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
@@ -61,5 +62,22 @@ public class CreateVentaCommandValidator : AbstractValidator<CreateVentaCommand>
         _ = RuleFor(v => v.AseguradoraId)
             .NotEmpty().WithMessage("An insurer is required when the sale has insurance coverage.")
             .When(v => v.MontoCubiertoSeguro > 0);
+
+        _ = RuleFor(v => v.TipoComprobante)
+            .Must(t => t is null or TipoComprobante.Boleta or TipoComprobante.Factura).WithMessage("Only a boleta or a factura can be issued from a sale.");
+
+        _ = RuleFor(v => v.ClienteFactura)
+            .NotNull().WithMessage("A factura needs the buyer's RUC and business name.")
+            .When(v => v.TipoComprobante == TipoComprobante.Factura)
+            .OverridePropertyName("ClienteFactura.Requerido");
+
+        _ = RuleFor(v => v.ClienteFactura)
+            .Null().WithMessage("The buyer's RUC only applies to a factura.")
+            .When(v => v.TipoComprobante != TipoComprobante.Factura)
+            .OverridePropertyName("ClienteFactura.SoloFactura");
+
+        _ = RuleFor(v => v.ClienteFactura!)
+            .SetValidator(new ClienteFacturaDtoValidator())
+            .When(v => v.ClienteFactura is not null);
     }
 }

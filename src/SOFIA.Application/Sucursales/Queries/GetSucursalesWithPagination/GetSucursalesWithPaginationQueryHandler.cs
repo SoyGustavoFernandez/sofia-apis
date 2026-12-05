@@ -37,6 +37,8 @@ public class GetSucursalesWithPaginationQueryHandler(IApplicationDbContext conte
                 Nombre = s.Nombre,
                 DireccionFisica = s.Direccion_Fisica,
                 NumeroLicencia = s.Numero_Licencia,
+                CodigoEstablecimiento = s.CodigoEstablecimiento,
+                FormatoImpresion = s.FormatoImpresion,
                 GerenteId = s.Gerente != null ? s.Gerente_ID : null,
                 GerenteNombre = s.Gerente != null
                     ? (s.Gerente.Nombres + " " + s.Gerente.Apellido_Paterno + " " + (s.Gerente.Apellido_Materno ?? "")).Trim()

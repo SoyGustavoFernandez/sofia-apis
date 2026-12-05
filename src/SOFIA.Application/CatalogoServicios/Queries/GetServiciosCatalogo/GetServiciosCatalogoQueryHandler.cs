@@ -30,7 +30,7 @@ public class GetServiciosCatalogoQueryHandler(IApplicationDbContext context)
         }
 
         var pagina = await PaginatedList<ServicioCatalogoDto>.CreateAsync(
-            query.OrderBy(s => s.Nombre).ThenBy(s => s.Id).Select(s => new ServicioCatalogoDto(s.Id, s.Nombre, s.Precio, s.AplicaMedicamento, s.RegistraResultado)),
+            query.OrderBy(s => s.Nombre).ThenBy(s => s.Id).Select(s => new ServicioCatalogoDto(s.Id, s.Nombre, s.Precio, s.AplicaMedicamento, s.RegistraResultado, s.AfectacionIgv)),
             request.PageNumber,
             request.PageSize);
 

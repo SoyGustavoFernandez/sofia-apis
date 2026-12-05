@@ -43,6 +43,12 @@ public class UpdateSucursalCommandHandler(IApplicationDbContext context) : IRequ
             return result;
         }
 
+        var facturacion = entity.ConfigurarFacturacion(request.CodigoEstablecimiento, request.FormatoImpresion);
+        if (facturacion.IsFailure)
+        {
+            return facturacion;
+        }
+
         _ = await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

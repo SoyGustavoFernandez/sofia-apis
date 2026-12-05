@@ -3,6 +3,7 @@ using SOFIA.Application.CatalogoServicios.Common;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Application.CatalogoServicios.Commands.CreateServicioCatalogo;
 
@@ -10,7 +11,7 @@ public class CreateServicioCatalogoCommandHandler(IApplicationDbContext context)
 {
     public async Task<Result<Guid>> Handle(CreateServicioCatalogoCommand request, CancellationToken cancellationToken)
     {
-        var result = ServicioCatalogo.Create(request.Nombre, request.Precio, request.AplicaMedicamento, request.RegistraResultado);
+        var result = ServicioCatalogo.Create(request.Nombre, request.Precio, request.AplicaMedicamento, request.RegistraResultado, request.AfectacionIgv ?? AfectacionIgv.Gravado);
         if (result.IsFailure)
         {
             return Result.Failure<Guid>(result.Error);

@@ -29,6 +29,12 @@ public class CreateSucursalCommandHandler(IApplicationDbContext context, ICurren
             return Result.Failure<Guid>(result.Error);
         }
 
+        var facturacion = result.Value.ConfigurarFacturacion(request.CodigoEstablecimiento, request.FormatoImpresion);
+        if (facturacion.IsFailure)
+        {
+            return Result.Failure<Guid>(facturacion.Error);
+        }
+
         var duplicado = await context.Sucursales
             .AnyAsync(s => s.Numero_Licencia == request.NumeroLicencia && !s.IsDeleted, cancellationToken);
         if (duplicado)

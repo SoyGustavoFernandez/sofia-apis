@@ -87,7 +87,7 @@ public class CompletarVentaCommandHandler(
             _ = context.VentasPagos.Add(pago);
         }
 
-        var comprobanteResult = await VentaComprobanteGenerator.EmitirBoletaAsync(context, venta, sucursalId, cancellationToken);
+        var comprobanteResult = await VentaComprobanteGenerator.EmitirComprobanteAsync(context, venta, sucursalId, new DatosComprobanteVenta(request.TipoComprobante, request.ClienteFactura), cancellationToken);
         if (comprobanteResult.IsFailure)
         {
             return Result.Failure<VentaCreadaDto>(comprobanteResult.Error);

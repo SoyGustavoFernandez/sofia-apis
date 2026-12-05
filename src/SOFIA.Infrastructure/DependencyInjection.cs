@@ -18,6 +18,7 @@ using SOFIA.Infrastructure.Email;
 using SOFIA.Infrastructure.Excel;
 using SOFIA.Infrastructure.Persistence;
 using SOFIA.Infrastructure.Services;
+using SOFIA.Infrastructure.Sunat;
 
 namespace SOFIA.Infrastructure;
 
@@ -151,6 +152,7 @@ public static class DependencyInjection
         _ = services.AddScoped<IBuscadorService, BuscadorFuzzyService>();
 
         AddEmail(services, configuration, environment);
+        _ = services.AddSunatBilling(configuration, environment);
 
         // Deny by default: endpoints without auth metadata require an authenticated user
         _ = services.AddAuthorization(options =>

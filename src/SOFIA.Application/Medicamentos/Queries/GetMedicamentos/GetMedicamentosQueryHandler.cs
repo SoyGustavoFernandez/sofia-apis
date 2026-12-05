@@ -42,7 +42,8 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
                     x.UnidadBaseId,
                     x.UnidadBase!.Descripcion,
                     x.CondicionVenta,
-                    x.PrecioVentaBase));
+                    x.PrecioVentaBase,
+                    x.AfectacionIgv));
 
         // Lightweight projection first — a stock join here would desync COUNT from the actual page.
         var pagina = await PaginatedList<MedicamentoProjection>.CreateAsync(ordenados, request.PageNumber, request.PageSize);
@@ -67,7 +68,8 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
             x.UnidadBaseNombre,
             x.CondicionVenta,
             x.PrecioVentaBase,
-            StockDe(x.Id))).ToList();
+            StockDe(x.Id),
+            AfectacionIgv: x.AfectacionIgv)).ToList();
 
         var paginatedList = new PaginatedList<MedicamentoDto>(
             dtos,
@@ -143,7 +145,8 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
                 m.UnidadBaseId,
                 m.UnidadBase!.Descripcion,
                 m.CondicionVenta,
-                m.PrecioVentaBase);
+                m.PrecioVentaBase,
+                m.AfectacionIgv);
     }
 
     private async Task<Dictionary<Guid, decimal>> GetStockPorProductoAsync(GetMedicamentosQuery request, List<Guid> medicamentoIds, Guid sucursalId, CancellationToken cancellationToken)
@@ -172,5 +175,6 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
         Guid UnidadBaseId,
         string UnidadBaseNombre,
         CondicionVenta CondicionVenta,
-        decimal? PrecioVentaBase);
+        decimal? PrecioVentaBase,
+        AfectacionIgv AfectacionIgv);
 }

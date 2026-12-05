@@ -45,7 +45,8 @@ public class UpdateMedicamentoCommandHandler(IApplicationDbContext context) : IR
             request.LaboratorioId,
             request.UnidadBaseId,
             request.CondicionVenta,
-            request.PrecioVentaBase);
+            request.PrecioVentaBase,
+            request.AfectacionIgv);
 
         if (!result.IsSuccess)
         {

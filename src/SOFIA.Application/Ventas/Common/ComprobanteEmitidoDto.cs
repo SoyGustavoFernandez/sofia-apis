@@ -1,6 +1,6 @@
 namespace SOFIA.Application.Ventas.Common;
 
-// Issued locally and not sent to SUNAT yet; hash/URL/XML/CDR stay null until a certified OSE/PSE is integrated
+// Issued locally as NoEnviado; the SUNAT delivery state is read from the billing status endpoints
 public record ComprobanteEmitidoDto(
     string Tipo,
     string Numero,
@@ -13,4 +13,5 @@ public record ComprobanteEmitidoDto(
     string? SucursalDireccion,
     string ClienteTipoDocumento,
     string ClienteNumeroDocumento,
-    string ClienteNombre);
+    string ClienteNombre,
+    string? ClienteDireccion = null);

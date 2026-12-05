@@ -140,4 +140,30 @@ public class ProcesarDevolucionCommandValidatorTests
         _ = command.MetodoReembolso.Should().Be(MetodoPago.Efectivo);
         _ = _validator.Validate(command).IsValid.Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData("01")]
+    [InlineData("06")]
+    [InlineData("07")]
+    [InlineData("10")]
+    public void Validator_WhenReasonIsACatalogCodeWithLines_ShouldPass(string motivo)
+    {
+        var command = new ProcesarDevolucionCommand(Guid.NewGuid(), motivo, "Motivo", [new DevolucionDetalleDto(Guid.NewGuid(), 1m, DestinoDevolucion.Reingreso_Venta)]);
+
+        _ = _validator.Validate(command).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("04")]
+    [InlineData("11")]
+    [InlineData("13")]
+    [InlineData("99")]
+    public void Validator_WhenReasonIsOutsideTheBillingCatalog_ShouldHaveErrors(string motivo)
+    {
+        var command = new ProcesarDevolucionCommand(Guid.NewGuid(), motivo, "Motivo", [new DevolucionDetalleDto(Guid.NewGuid(), 1m, DestinoDevolucion.Reingreso_Venta)]);
+
+        var result = _validator.Validate(command);
+
+        _ = result.Errors.Should().Contain(e => e.PropertyName == nameof(command.MotivoSunatCatalogo));
+    }
 }

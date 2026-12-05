@@ -119,7 +119,7 @@ public class CreateVentaCommandHandler(
             return Result.Failure<ComprobanteEmitidoDto>(registrarPagosResult.Error);
         }
 
-        var comprobanteResult = await VentaComprobanteGenerator.EmitirBoletaAsync(context, venta, venta.SucursalId, cancellationToken);
+        var comprobanteResult = await VentaComprobanteGenerator.EmitirComprobanteAsync(context, venta, venta.SucursalId, new DatosComprobanteVenta(request.TipoComprobante, request.ClienteFactura), cancellationToken);
         if (comprobanteResult.IsFailure)
         {
             return comprobanteResult;

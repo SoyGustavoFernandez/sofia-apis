@@ -22,7 +22,7 @@ public class UpdateServicioCatalogoCommandHandler(IApplicationDbContext context)
             return Result.Failure(duplicado, 409);
         }
 
-        var result = servicio.Update(request.Nombre, request.Precio, request.AplicaMedicamento, request.RegistraResultado);
+        var result = servicio.Update(request.Nombre, request.Precio, request.AplicaMedicamento, request.RegistraResultado, request.AfectacionIgv);
         if (result.IsFailure)
         {
             return result;

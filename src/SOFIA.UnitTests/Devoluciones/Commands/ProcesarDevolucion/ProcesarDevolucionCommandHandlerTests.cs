@@ -3,6 +3,7 @@ using MockQueryable.Moq;
 using Moq;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Devoluciones.Commands.ProcesarDevolucion;
+using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
 
@@ -24,6 +25,7 @@ public class ProcesarDevolucionCommandHandlerTests
     private readonly List<VentaReclamoSeguro> _reclamos = [];
     private readonly List<DevolucionCabecera> _devolucionesAgregadas = [];
     private readonly List<SunatComprobanteEmitido> _comprobantesAgregados = [];
+    private readonly List<SunatTenantConfig> _configuraciones = [];
 
     private readonly SunatSerieFiscal _serieBoleta;
     private readonly SunatSerieFiscal _serieNc;
@@ -55,6 +57,8 @@ public class ProcesarDevolucionCommandHandlerTests
         var devolucionesMock = _devoluciones.BuildMockDbSet();
         _ = devolucionesMock.Setup(d => d.Add(It.IsAny<DevolucionCabecera>())).Callback<DevolucionCabecera>(_devolucionesAgregadas.Add);
         _ = _dbContextMock.Setup(x => x.Devoluciones).Returns(devolucionesMock.Object);
+
+        _ = _dbContextMock.Setup(x => x.SUNATConfiguraciones).Returns(_configuraciones.BuildMockDbSet().Object);
 
         var comprobantesMock = _comprobantes.BuildMockDbSet();
         _ = comprobantesMock.Setup(c => c.Add(It.IsAny<SunatComprobanteEmitido>())).Callback<SunatComprobanteEmitido>(_comprobantesAgregados.Add);
@@ -268,6 +272,89 @@ public class ProcesarDevolucionCommandHandlerTests
         _ = nc.EstadoAceptacion.Should().Be(EstadoComprobanteSunat.NoEnviado);
         _ = nc.HashFirmaDigital.Should().BeNull();
         _dbContextMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ReturnOfMixedAffectationLines_CreditsWithTheAffectationOfEachReturnedLine()
+    {
+        var gravado = DetalleVenta.Create(Guid.NewGuid(), 2m, 11.8m, 5m).Value!;
+        var exonerado = DetalleVenta.Create(Guid.NewGuid(), 3m, 10m, 5m, afectacionIgv: AfectacionIgv.Exonerado).Value!;
+        var inafecto = DetalleVenta.Create(Guid.NewGuid(), 1m, 7.5m, 5m, afectacionIgv: AfectacionIgv.Inafecto).Value!;
+        var venta = AgregarVentaEmitida(null, gravado, exonerado, inafecto);
+
+        var result = await CreateHandler().Handle(
+            Comando(venta.Id,
+                new DevolucionDetalleDto(gravado.Id, 1m, DestinoDevolucion.Cuarentena_DIGEMID),
+                new DevolucionDetalleDto(exonerado.Id, 2m, DestinoDevolucion.Cuarentena_DIGEMID),
+                new DevolucionDetalleDto(inafecto.Id, 1m, DestinoDevolucion.Cuarentena_DIGEMID)),
+            CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+        var nc = _comprobantesAgregados.Should().ContainSingle().Subject;
+        _ = nc.MontoTotalVenta.Should().Be(39.3m);
+        _ = nc.MontoGravadoIgv.Should().Be(10m);
+        _ = nc.MontoTotalIgv.Should().Be(1.8m);
+        _ = nc.MontoExonerado.Should().Be(20m);
+        _ = nc.MontoInafecto.Should().Be(7.5m);
+    }
+
+    private async Task<Result<Guid>> DevolverUnaUnidad()
+    {
+        var detalle = DetalleVenta.Create(Guid.NewGuid(), 5m, 10m, 8m).Value!;
+        var venta = AgregarVentaEmitida(null, detalle);
+        var handler = CreateHandler();
+        _ = _dbContextMock.Setup(x => x.IncrementarCorrelativoSunatAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(101);
+
+        return await handler.Handle(Comando(venta.Id, new DevolucionDetalleDto(detalle.Id, 1m, DestinoDevolucion.Cuarentena_DIGEMID)), CancellationToken.None);
+    }
+
+    private SunatSerieFiscal AgregarSerieNc(string prefijo)
+    {
+        var serie = SunatSerieFiscal.Create(_sucursalId, TipoComprobante.NotaCredito, prefijo, 0, "Activa").Value!;
+        _series.Add(serie);
+        return serie;
+    }
+
+    private void ActivarFacturacion() =>
+        _configuraciones.Add(SunatTenantConfig.Create(Guid.NewGuid(), Guid.NewGuid().ToString("N"), null, true, DateTime.UtcNow).Value!);
+
+    [Fact]
+    public async Task Handle_BothCreditNoteLettersActive_UsesTheLetterOfTheCreditedDocument()
+    {
+        _ = _series.Remove(_serieNc);
+        _ = AgregarSerieNc("FC01");
+        var serieB = AgregarSerieNc("BC02");
+        ActivarFacturacion();
+
+        var result = await DevolverUnaUnidad();
+
+        _ = result.IsSuccess.Should().BeTrue();
+        _ = _comprobantesAgregados.Single().SerieId.Should().Be(serieB.Id);
+    }
+
+    [Fact]
+    public async Task Handle_BillingEnabledWithoutTheOriginLetter_Fails()
+    {
+        _ = _series.Remove(_serieNc);
+        _ = AgregarSerieNc("FC01");
+        ActivarFacturacion();
+
+        var result = await DevolverUnaUnidad();
+
+        _ = result.Error.Code.Should().Be("Devolucion.SerieNotaCredito.LetraNoCoincide");
+        _dbContextMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_BillingDisabledWithoutTheOriginLetter_KeepsUsingTheActiveSeries()
+    {
+        _ = _series.Remove(_serieNc);
+        var serieF = AgregarSerieNc("FC01");
+
+        var result = await DevolverUnaUnidad();
+
+        _ = result.IsSuccess.Should().BeTrue();
+        _ = _comprobantesAgregados.Single().SerieId.Should().Be(serieF.Id);
     }
 
     [Fact]

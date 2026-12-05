@@ -14,7 +14,7 @@ public class GetServicioCatalogoByIdQueryHandler(IApplicationDbContext context)
         var servicio = await context.ServiciosCatalogo
             .AsNoTracking()
             .Where(s => s.Id == request.Id && !s.IsDeleted)
-            .Select(s => new ServicioCatalogoDto(s.Id, s.Nombre, s.Precio, s.AplicaMedicamento, s.RegistraResultado))
+            .Select(s => new ServicioCatalogoDto(s.Id, s.Nombre, s.Precio, s.AplicaMedicamento, s.RegistraResultado, s.AfectacionIgv))
             .FirstOrDefaultAsync(cancellationToken);
 
         return servicio is null

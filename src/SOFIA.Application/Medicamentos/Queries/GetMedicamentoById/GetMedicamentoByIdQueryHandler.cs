@@ -47,7 +47,8 @@ public class GetMedicamentoByIdQueryHandler(IApplicationDbContext context) : IRe
             entity.CondicionVenta,
             entity.PrecioVentaBase,
             totalStock,
-            stockPorSucursal);
+            stockPorSucursal,
+            entity.AfectacionIgv);
 
         return Result.Success(dto);
     }

@@ -20,7 +20,9 @@ public record CreateVentaCommand(
     Guid? AseguradoraId = null,
     decimal? MontoCubiertoSeguro = null,
     bool RecetaVerificada = false,
-    CreateVentaAtencionDto? Atencion = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock;
+    CreateVentaAtencionDto? Atencion = null,
+    TipoComprobante? TipoComprobante = null,
+    ClienteFacturaDto? ClienteFactura = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock;
 
 // The service performed and charged in this sale; its price comes from the catalog
 public record CreateVentaAtencionDto(

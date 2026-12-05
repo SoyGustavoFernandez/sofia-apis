@@ -25,6 +25,8 @@ public class GetSucursalByIdQueryHandler(IApplicationDbContext context) : IReque
             Nombre = entity.Nombre,
             DireccionFisica = entity.Direccion_Fisica,
             NumeroLicencia = entity.Numero_Licencia,
+            CodigoEstablecimiento = entity.CodigoEstablecimiento,
+            FormatoImpresion = entity.FormatoImpresion,
             GerenteId = entity.Gerente != null ? entity.Gerente_ID : null,
             GerenteNombre = entity.Gerente?.Nombre_Completo
         };

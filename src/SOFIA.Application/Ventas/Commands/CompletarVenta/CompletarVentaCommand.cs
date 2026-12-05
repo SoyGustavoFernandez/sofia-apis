@@ -2,6 +2,8 @@ using MediatR;
 using SOFIA.Application.Common.Behaviors;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Ventas.Commands.CreateVenta;
+using SOFIA.Application.Ventas.Common;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Application.Ventas.Commands.CompletarVenta;
 
@@ -12,4 +14,6 @@ public record CompletarVentaCommand(
     Guid? ClienteId = null,
     Guid? AseguradoraId = null,
     decimal? MontoCubiertoSeguro = null,
-    bool RecetaVerificada = false) : ICommand<VentaCreadaDto>, IProtegeReservaStock;
+    bool RecetaVerificada = false,
+    TipoComprobante? TipoComprobante = null,
+    ClienteFacturaDto? ClienteFactura = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock;

@@ -29,5 +29,9 @@ public class CreateMedicamentoCommandValidator : AbstractValidator<CreateMedicam
 
         _ = RuleFor(v => v.PrecioVentaBase)
             .GreaterThanOrEqualTo(0).WithMessage("Precio de Venta Base cannot be negative.");
+
+        _ = RuleFor(v => v.AfectacionIgv)
+            .IsInEnum().WithMessage("Invalid IGV affectation.")
+            .When(v => v.AfectacionIgv.HasValue);
     }
 }

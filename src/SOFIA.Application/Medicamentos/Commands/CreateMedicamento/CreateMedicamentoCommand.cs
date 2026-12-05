@@ -12,6 +12,7 @@ public record CreateMedicamentoCommand(
     Guid LaboratorioId,
     Guid UnidadBaseId,
     Domain.Enums.CondicionVenta CondicionVenta,
-    decimal PrecioVentaBase) : ICommand<Guid>;
+    decimal PrecioVentaBase,
+    Domain.Enums.AfectacionIgv? AfectacionIgv = null) : ICommand<Guid>;
 
 // Validator = pipeline fast-fail; entity method = domain invariant. Both layers are intentional.

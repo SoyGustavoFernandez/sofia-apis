@@ -13,4 +13,5 @@ public record MedicamentoDto(
     Domain.Enums.CondicionVenta CondicionVenta,
     decimal? PrecioVentaBase,
     decimal? StockTotal = null,
-    List<StockSucursalDto>? StockPorSucursal = null);
+    List<StockSucursalDto>? StockPorSucursal = null,
+    Domain.Enums.AfectacionIgv AfectacionIgv = Domain.Enums.AfectacionIgv.Gravado);

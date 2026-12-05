@@ -104,7 +104,7 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
 
         _ = dbContext.Devoluciones.Add(devolucion);
 
-        var ncResult = await GenerateCreditNoteAsync(venta, comprobanteOrigen, serieNc, devolucion, montoResult.Value, cancellationToken);
+        var ncResult = await GenerateCreditNoteAsync(venta, comprobanteOrigen, serieNc, devolucion, montoResult.Value, cantidadesADevolver, cancellationToken);
         if (ncResult.IsFailure)
         {
             return Result.Failure<Guid>(ncResult.Error);
@@ -118,24 +118,47 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
     // The return credits the sale's issued boleta/factura (never a previous credit note) through the branch's active NC series
     private async Task<Result<(SunatComprobanteEmitido Origen, SunatSerieFiscal SerieNc)>> ResolveDocumentosFiscalesAsync(Venta venta, CancellationToken cancellationToken)
     {
-        var comprobanteOrigen = await (
+        var origen = await (
             from c in dbContext.SUNATComprobantesEmitidos
             join s in dbContext.SUNATSeriesFiscales on c.SerieId equals s.Id
             where c.TransaccionId == venta.Id && !c.IsDeleted && (s.TipoComprobante == TipoComprobante.Boleta || s.TipoComprobante == TipoComprobante.Factura)
             orderby c.FechaEmision
-            select c).FirstOrDefaultAsync(cancellationToken);
+            select new { Comprobante = c, s.PrefijoSerie }).FirstOrDefaultAsync(cancellationToken);
 
-        if (comprobanteOrigen == null)
+        if (origen == null)
         {
             return Result.Failure<(SunatComprobanteEmitido, SunatSerieFiscal)>(Error.Validation("Devolucion.ComprobanteOrigen.NoEmitido", "The sale has no issued boleta or factura to credit."));
         }
 
-        var serieNc = await dbContext.SUNATSeriesFiscales
-            .FirstOrDefaultAsync(s => s.SucursalId == venta.SucursalId && s.TipoComprobante == TipoComprobante.NotaCredito && s.EstadoSerie == SunatSerieFiscal.EstadoActiva && !s.IsDeleted, cancellationToken);
+        var serieNc = await ResolveSerieNotaCreditoAsync(venta.SucursalId, origen.PrefijoSerie, cancellationToken);
 
-        return serieNc == null
-            ? Result.Failure<(SunatComprobanteEmitido, SunatSerieFiscal)>(Error.Validation("Devolucion.SerieNotaCredito.NoConfigurada", "The branch has no active credit note series."))
-            : Result.Success((comprobanteOrigen, serieNc));
+        return serieNc.IsFailure
+            ? Result.Failure<(SunatComprobanteEmitido, SunatSerieFiscal)>(serieNc.Error)
+            : Result.Success((origen.Comprobante, serieNc.Value!));
+    }
+
+    // The series with the letter of the credited document wins; only companies without electronic billing may fall back to the other one
+    private async Task<Result<SunatSerieFiscal>> ResolveSerieNotaCreditoAsync(Guid sucursalId, string prefijoOrigen, CancellationToken cancellationToken)
+    {
+        var activas = await dbContext.SUNATSeriesFiscales
+            .Where(s => s.SucursalId == sucursalId && s.TipoComprobante == TipoComprobante.NotaCredito && s.EstadoSerie == SunatSerieFiscal.EstadoActiva && !s.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        if (activas.Count == 0)
+        {
+            return Result.Failure<SunatSerieFiscal>(Error.Validation("Devolucion.SerieNotaCredito.NoConfigurada", "The branch has no active credit note series."));
+        }
+
+        var coincidente = activas.Find(s => s.PrefijoSerie[0] == prefijoOrigen[0]);
+        if (coincidente is not null)
+        {
+            return Result.Success(coincidente);
+        }
+
+        var facturacionActiva = await dbContext.SUNATConfiguraciones.AnyAsync(c => c.Habilitado, cancellationToken);
+        return facturacionActiva
+            ? Result.Failure<SunatSerieFiscal>(Error.Validation("Devolucion.SerieNotaCredito.LetraNoCoincide", "The branch has no active credit note series with the letter of the credited document."))
+            : Result.Success(activas[0]);
     }
 
     // The customer gets back only their share; the insurer-covered part of the credited amount is not paid out
@@ -195,17 +218,25 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
     }
 
     // The credit note bills only the returned lines and names the same customer as the document it reverses
-    private async Task<Result> GenerateCreditNoteAsync(Venta venta, SunatComprobanteEmitido origen, SunatSerieFiscal serie, DevolucionCabecera devolucion, decimal montoDevuelto, CancellationToken cancellationToken)
+    private async Task<Result> GenerateCreditNoteAsync(Venta venta, SunatComprobanteEmitido origen, SunatSerieFiscal serie, DevolucionCabecera devolucion, decimal montoDevuelto, IReadOnlyDictionary<Guid, decimal> cantidadesDevueltas, CancellationToken cancellationToken)
     {
         var correlativo = await dbContext.IncrementarCorrelativoSunatAsync(serie.Id, cancellationToken);
-        var (gravado, igv) = VentaComprobanteGenerator.DesglosarIgv(montoDevuelto);
+
+        // The credited amount keeps the affectation snapshot of each returned line
+        var montos = MontosComprobante.Desglosar(
+            from c in cantidadesDevueltas
+            join d in venta.Detalles on c.Key equals d.Id
+            select (d.AfectacionIgv, c.Value * d.PrecioFijadoUnidad),
+            montoDevuelto);
 
         var ncResult = SunatComprobanteEmitido.Create(
             venta.Id, serie.Id, correlativo,
             origen.TipoDocIdentidadCliente, origen.NumeroIdentidadCliente, origen.RazonSocialCliente,
-            gravado, 0m, igv, montoDevuelto,
+            montos.Gravado, montos.Exonerado, montos.Igv, montoDevuelto,
             null, EstadoComprobanteSunat.NoEnviado, null, null, null,
-            DateTime.UtcNow);
+            DateTime.UtcNow,
+            montos.Inafecto,
+            origen.DireccionCliente);
 
         if (ncResult.IsFailure)
         {

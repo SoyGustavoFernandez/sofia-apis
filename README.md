@@ -37,7 +37,7 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
 | Cambio de contraseña | `POST /api/v1/auth/change-password` (contraseña actual + nueva). Cierra todas las sesiones abiertas de la cuenta al rotar el `SecurityStamp`. |
 | Cambio obligatorio | Las cuentas creadas por un administrador nacen con cambio forzado, y un administrador puede forzarlo en cualquier cuenta. Mientras esté pendiente, el middleware `PasswordChangeRequiredMiddleware` solo deja pasar `auth/me`, `auth/change-password` y los endpoints anónimos (login, refresh, logout, recuperación); el resto responde `403` (`Auth.CambioClaveRequerido`). |
 | Recuperación | `POST /api/v1/auth/forgot-password` envía al correo del empleado un enlace con token en fragmento hash (`#token=...&usuario=...`, 1 hora de validez). `POST /api/v1/auth/reset-password` canjea el token y reinicia la clave. |
-| Rate Limiting | Catch-all global: 200 req/min por IP. Auth (login, change, forgot, reset): 10 req/min por IP. Autorregistro: 5 req/hora por IP. IA recetas: 10 req/min por empresa (`empresaId`). |
+| Rate Limiting | Catch-all global: 200 req/min por IP. Auth (login, change, forgot, reset): 10 req/min por IP. Autorregistro: 5 req/hora por IP. IA recetas: 10 req/min por empresa (`empresaId`). Webhook SUNAT: 120 req/min por IP. |
 
 ### Roles, permisos y sucursales
 
@@ -81,6 +81,8 @@ La baja es lógica. Bloquean la baja de un registro en uso (respuesta `409`, có
 | Formulaciones Clínicas | No | Sí |
 | Series Fiscales | No | Sí |
 
+**Datos para SUNAT en los maestros**: medicamentos y servicios tienen `afectacionIgv` (`Gravado` por defecto); las sucursales tienen `codigoEstablecimiento` (4 dígitos, opcional) y `formatoImpresion` (`a4`, `ticket80` o `ticket58`, por defecto `ticket80`). La carga masiva no incluye estas columnas y deja los valores por defecto.
+
 **Precios de proveedor**: `POST /api/v1/proveedores/precios` registra el costo neto de compra de un producto (precio × (1 − descuento/100), 4 decimales), vigente desde ese momento, y cierra el precio abierto anterior del mismo proveedor y producto. `GET /api/v1/proveedores/{id}/precios` devuelve el historial paginado (permiso `Proveedores:Leer`). Las ventas nuevas guardan el último costo vigente del producto; las anteriores no se recalculan.
 
 ### Inventario y trazabilidad
@@ -102,7 +104,7 @@ La baja es lógica. Bloquean la baja de un registro en uso (respuesta `409`, có
 - **Ventas pendientes**: se pueden guardar sin pago, editar y cobrar después (`PUT /ventas/{id}/detalles`, `PUT /ventas/{id}/completar`); el cobro entra en la caja de quien la completa.
 - **Lotes vencidos**: no se venden. Un lote es vendible hasta el final de su día de vencimiento.
 - **Costo**: cada venta nueva guarda el último costo de compra vigente del producto (ver Precios de proveedor); las ventas anteriores no se recalculan.
-- **Comprobante**: toda venta cobrada emite una boleta; se rechaza si la empresa no tiene RUC o la sucursal no tiene serie de Boleta activa. El cliente se identifica con el tipo y número de documento del paciente (DNI, CE, RUC, pasaporte); sin paciente se emite a "CLIENTE EVENTUAL".
+- **Comprobante**: toda venta cobrada emite una boleta, o una factura si el cobro la pide (`tipoComprobante` y `clienteFactura`, ver [Facturación electrónica](#facturación-electrónica-sunat-billing-api)); se rechaza si la empresa no tiene RUC o la sucursal no tiene serie activa del tipo pedido. En la boleta, el cliente se identifica con el tipo y número de documento del paciente (DNI, CE, RUC, pasaporte); sin paciente se emite a "CLIENTE EVENTUAL". Si la empresa tiene la facturación electrónica habilitada, una boleta de más de S/ 700 sin cliente identificado se rechaza al cobrar (`Venta.Boleta.ClienteRequerido`).
 - **Seguros**: la API admite una aseguradora y un monto cubierto (entre 0 y el total), que genera un reclamo marcado como `Aprobado` con un código interno; no hay integración real con aseguradoras y el POS aún no expone la opción.
 - **Anulación**: requiere `Ventas:Anular`, un motivo y que la venta sea de tu sucursal base. Se bloquea si la venta tiene devoluciones. Anular una venta cobrada exige además tener **tu propia sesión de caja abierta** en la sucursal de la venta (error `Venta.Anular.SinSesionAbierta`); la venta guarda la sesión desde la que se anuló. Si se anula desde una sesión distinta de la que la cobró, la venta sigue contando en su sesión original y la sesión que anula descuenta el efectivo neto. Una venta pendiente (nunca cobrada) se anula sin sesión.
 - **Control de recetas** (según la condición de venta del producto):
@@ -119,16 +121,155 @@ La baja es lógica. Bloquean la baja de un registro en uso (respuesta `409`, có
 
 ### Comprobantes y series fiscales (SUNAT)
 
-- Series por sucursal: `Boleta` (prefijo B), `Factura` (prefijo F), `Nota de Crédito` (prefijo B/F) y `Proforma`. Hoy solo se emiten **boletas** (toda venta cobrada) y **notas de crédito** (devoluciones); las series de Factura y Proforma se pueden configurar pero aún no se usan.
-- Una sola serie activa por sucursal y tipo; el prefijo (4 caracteres) no se repite dentro del mismo tipo. Una serie que ya emitió comprobantes solo puede cambiar de estado y no se puede eliminar.
+- Series por sucursal: `Boleta` (prefijo B), `Factura` (prefijo F), `Nota de Crédito` (prefijo B/F) y `Proforma`. Se emiten **boletas** y **facturas** (ventas cobradas) y **notas de crédito** (devoluciones); las series de Proforma se pueden configurar pero aún no se usan.
+- Una sola serie activa por sucursal y tipo, salvo la nota de crédito: puede haber una activa que empiece con `B` (para boletas) y otra con `F` (para facturas). El prefijo (4 caracteres) no se repite dentro del mismo tipo. Una serie que ya emitió comprobantes solo puede cambiar de estado y no se puede eliminar.
 - Incremento atómico y concurrente de correlativos con row-locking.
-- Impuestos: Precios con IGV incluido (tasa 18%, base gravada = $\text{Total} / 1.18$).
-- *Nota:* Los comprobantes se numeran y se guardan con estado `NoEnviado`: **no hay envío a SUNAT** ni se genera hash, XML, CDR o URL de verificación. Al anular una venta su comprobante pasa a `Anulado`.
+- Impuestos: precios con IGV incluido (tasa 18%). Cada producto y servicio tiene su **afectación IGV** (`Gravado`, `Exonerado` o `Inafecto`, por defecto `Gravado`), que se copia en cada línea vendida. Solo las líneas gravadas se desglosan en base ($\text{Total gravado} / 1.18$) e IGV; las exoneradas e inafectas se acumulan aparte (`MontoExonerado`, `MontoInafecto`). La nota de crédito sigue la afectación de las líneas devueltas.
+- Los comprobantes se numeran y se guardan con estado `NoEnviado`. Si la empresa tiene la facturación electrónica habilitada, se envían a SUNAT en segundo plano (ver abajo); si no, quedan `NoEnviado` como hasta ahora. Al anular una venta su comprobante pasa a `Anulado`.
+
+### Facturación electrónica (sunat-billing-api)
+
+SOFIA no firma ni habla con SUNAT: delega en [sunat-billing-api](../sunat-billing-api), donde **cada empresa de SOFIA es un tenant** con su propio RUC, certificado y usuario SOL. Las credenciales de cada empresa (API key y secreto del webhook) se guardan **cifradas** en `SUNAT_Configuracion` (AES-256-GCM, ligadas a la empresa y al propósito).
+
+**Cómo funciona**
+
+1. La venta, la devolución y la anulación **nunca llaman por HTTP**: solo escriben el comprobante. La tabla de comprobantes es el outbox.
+2. Un servicio en segundo plano (`SunatEnvioWorker`, cada `PollSeconds`) recorre las empresas habilitadas, crea un registro en `SUNAT_Envios` por cada comprobante nuevo (emitido desde `DesdeUtc`), arma el JSON una sola vez y lo envía. Si la llamada falla por red, timeout, 5xx, 408, 429 o 401/403, reintenta **el mismo cuerpo byte por byte** con backoff (30 s a 2 h). Los errores de validación tributaria (4xx) no se reintentan solos: quedan `Fallido` hasta un reintento manual.
+3. La idempotencia es el `externalId` del cuerpo: venta = id de la venta, nota de crédito = id de la devolución, baja = `baja-{id de la venta}`. Repetir un envío nunca factura dos veces.
+4. Al anular una venta cuyo comprobante ya fue aceptado, el worker pide la baja (comunicación de baja o resumen diario según el tipo) y el envío termina `DadoDeBaja`.
+5. El webhook firmado de la API solo **despierta** el envío; el estado real siempre se consulta a la API.
+
+**Estados del envío** (`estadoEnvio`, número en JSON):
+
+| Valor | Estado | Significado |
+|:---:|---|---|
+| 0 | `Pendiente` | En cola para enviarse (o esperando su reintento). |
+| 1 | `EnProceso` | La API lo recibió y espera la respuesta de SUNAT. |
+| 2 | `Aceptado` | Aceptado por SUNAT. |
+| 3 | `Observado` | Aceptado con observaciones de SUNAT (van en `advertencias`). |
+| 4 | `Rechazado` | Rechazado por SUNAT. Es final y no se puede reintentar. |
+| 5 | `Fallido` | Error que necesita a una persona (validación, mapeo, baja rechazada). Se puede reintentar. |
+| 6 | `BajaEnCurso` | Se está dando de baja en SUNAT. |
+| 7 | `DadoDeBaja` | Dado de baja en SUNAT. Es final. |
+
+#### Variables de entorno y secretos
+
+| Parámetro | Variable de entorno (API) / `.env` de Docker Compose | Obligatoria | Descripción |
+|---|---|:---:|---|
+| `SunatBilling:BaseUrl` | `SunatBilling__BaseUrl` / `SUNAT_BILLING_BASE_URL` | No | URL de sunat-billing-api. **Vacía = integración apagada** (la API arranca normal y no se registra el worker). Fuera de `Development` y `Testing` debe ser `https`, sin usuario ni query. |
+| `SunatBilling:EncryptionKey` | `SunatBilling__EncryptionKey` / `SUNAT_BILLING_ENCRYPTION_KEY` | **Sí si hay `BaseUrl`** | Base64 de **32 bytes** aleatorios. Cifra las credenciales de todas las empresas: si la pierdes o la cambias, hay que volver a cargar la API key y el secreto de cada empresa. Si falta o es inválida, la API **no arranca**. |
+| `SunatBilling:TimeoutSeconds` | `SunatBilling__TimeoutSeconds` | No | Timeout de cada llamada (1 a 600, default `90`: la API responde después de hablar con SUNAT). |
+| `SunatBilling:PollSeconds` | `SunatBilling__PollSeconds` | No | Cada cuántos segundos corre el worker (1 a 3600, default `10`). |
+
+Para generar la clave de cifrado (PowerShell 5.1 o 7):
+
+```powershell
+$bytes = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+```
+
+**Azure Key Vault**: no se usa ningún paquete de Azure en la API. Guarda la clave como secreto del Key Vault (por ejemplo `sunatbilling-encryptionkey`), referéncialo como secreto de la Container App y mapéalo a la variable `SunatBilling__EncryptionKey` (`secretref:`). `SunatBilling__BaseUrl` puede ir como variable normal. Las API keys y secretos de webhook de cada empresa **no** van en Key Vault: se cargan por el endpoint de plataforma y viven cifrados en la base. El pipeline `docker-publish.yml` solo cambia la imagen de la Container App, así que estas variables se configuran una vez en la Container App.
+
+#### Alta de una empresa (paso a paso)
+
+1. **Tenant en sunat-billing-api** (lo hace el operador de la plataforma): `POST /api/v1/tenants` con `X-Platform-Key`, el RUC de la empresa, sus datos fiscales, usuario SOL y certificado PFX. La respuesta trae la `apiKey` **una sola vez**. La clave de plataforma, el certificado y la clave SOL **no** se guardan en SOFIA.
+2. **Webhook en sunat-billing-api**: `POST /api/v1/webhooks` con la API key de la empresa, `url` = `https://<host-de-SOFIA>/api/v1/webhooks/sunat/{empresaId}` (la ruta exacta la devuelve el `GET` del paso 3 como `rutaWebhook`) y los eventos `document.accepted`, `document.rejected`, `document.error`, `document.needs_review`, `document.voided` y `void.rejected`. La respuesta trae el `secret` una sola vez. Es opcional: sin webhook, el worker igual consulta el estado cada minuto.
+3. **Configuración en SOFIA** (operador de la plataforma, cuenta con `Es_Admin_Plataforma = 1`): `PUT /api/v1/empresas/{empresaId}/facturacion-sunat` con `{ "apiKey": "...", "webhookSecret": "...", "habilitado": true, "desdeUtc": "2026-12-05T05:00:00Z" }`. `desdeUtc` es el arranque: los comprobantes emitidos antes **nunca** se envían (los vencidos serían rechazados). Verifica con `GET` que `tieneApiKey`, `tieneWebhookSecret` e `integracionDisponible` estén en `true`.
+4. **Series** de cada sucursal (Series Fiscales): una `Boleta` `B…` y una `Factura` `F…` activas, y dos series de `Nota de Crédito` activas, una `B…` para boletas y otra `F…` para facturas (con la facturación habilitada, una devolución sin la serie de su letra se rechaza con `Devolucion.SerieNotaCredito.LetraNoCoincide`). No reutilices en Beta series que ya usó otro emisor ni mezcles números de SOFIA con números automáticos de la API.
+5. **Sucursales**: `codigoEstablecimiento` (4 dígitos: `0000` es el domicilio fiscal y entonces no se envía dirección; `0001` en adelante son anexos registrados en SUNAT) y `formatoImpresion` (`a4`, `ticket80` o `ticket58`, por defecto `ticket80`).
+6. **Afectación IGV** de cada producto y servicio que no sea gravado (`afectacionIgv`: `Exonerado` o `Inafecto`). La carga masiva no tiene esta columna: todo lo importado queda `Gravado` y se corrige editando.
+7. Haz una venta de prueba y revisa `GET /api/v1/ventas/{id}/sunat` hasta ver `estadoEnvio = 2`.
+
+Para pausar el envío de una empresa: `PUT` con `"habilitado": false` (sin `apiKey` ni `webhookSecret`, se conservan los guardados).
+
+#### Contrato para sofia-web-spa
+
+Todos los errores son `ProblemDetails` con `code`. Las enumeraciones viajan como **número**. Los campos nuevos de las peticiones son **opcionales**: si no se envían, todo funciona como antes.
+
+**Enumeraciones**
+
+| Enum | Valores |
+|---|---|
+| `TipoComprobante` | `0` Ticket, `1` Factura, `2` Boleta, `3` NotaCredito, `4` NotaDebito, `5` Proforma (desde una venta solo se aceptan `1` y `2`) |
+| `AfectacionIgv` | `0` Gravado, `1` Exonerado, `2` Inafecto |
+| `EstadoEnvioSunat` | ver la tabla de estados de arriba |
+| `formatoImpresion` (texto) | `a4`, `ticket80`, `ticket58` |
+| `estadoComprobante` (texto) | `NoEnviado`, `Aceptado`, `Rechazado`, `Anulado` |
+
+**Campos nuevos en endpoints existentes**
+
+| Endpoint | Permiso | Campos nuevos |
+|---|---|---|
+| `POST /api/v1/ventas` | `Ventas:Crear` | `tipoComprobante?` (`1` o `2`, por defecto boleta), `clienteFactura?` `{ ruc, razonSocial, direccion? }`: obligatorio si es factura y prohibido si no. RUC de 11 dígitos con dígito verificador válido, razón social hasta 200 caracteres, dirección hasta 200. La factura usa la serie `F…` activa de la sucursal. |
+| `PUT /api/v1/ventas/{id}/completar` | `Ventas:Actualizar` | Los mismos `tipoComprobante?` y `clienteFactura?`: el tipo se elige al cobrar. |
+| Respuesta de ambos (`comprobante`) | — | `clienteDireccion?`. `tipo` es `"Boleta"` o `"Factura"`. |
+| `POST /api/v1/devoluciones` | `Devoluciones:ProcesarDevolucion` | Sin campos nuevos. `motivoSunatCatalogo` solo acepta `01`, `02`, `03`, `05`, `06`, `07`, `08`, `09` o `10`. |
+| `POST` / `PUT /api/v1/medicamentos` | `Medicamentos:Crear` / `Actualizar` | `afectacionIgv?` (al crear, por defecto `0`; al editar, `null` conserva el valor). Las respuestas de `GET` lo devuelven. |
+| `POST` / `PUT /api/v1/catalogoservicios` | `Servicios:Crear` / `Actualizar` | `afectacionIgv?`, igual que medicamentos. |
+| `POST` / `PUT /api/v1/sucursales` | `Sucursales:Crear` / `Actualizar` | `codigoEstablecimiento?` (4 dígitos; `null` conserva, `""` lo borra) y `formatoImpresion?` (`null` conserva). Las respuestas de `GET` los devuelven. |
+| `POST` / `PUT /api/v1/seriesfiscales` | `SeriesFiscales:Crear` / `Actualizar` | Sin campos nuevos: ahora se permiten una nota de crédito `B…` y una `F…` activas a la vez. |
+
+**Endpoints nuevos**
+
+| Método y ruta | Permiso | Respuesta |
+|---|---|---|
+| `GET /api/v1/ventas/{id}/sunat` | `Ventas:Leer` | `{ ventaId, facturacionHabilitada, formatoImpresion, comprobantes: [estado] }` con la boleta o factura y sus notas de crédito, de la más antigua a la más nueva. |
+| `GET /api/v1/sunat/comprobantes/{id}/estado` | `Ventas:Leer` | `estado` de un comprobante (abajo). |
+| `GET /api/v1/sunat/comprobantes/{id}/pdf?format=` | `Ventas:Leer` | PDF (`application/pdf`). `format` = `a4`, `ticket80` o `ticket58` (sin distinguir mayúsculas); sin `format` usa el `formatoImpresion` de la sucursal de la venta. |
+| `GET /api/v1/sunat/comprobantes/{id}/xml` | `Ventas:Leer` | XML firmado (`application/xml`). |
+| `GET /api/v1/sunat/comprobantes/{id}/cdr` | `Ventas:Leer` | CDR de SUNAT (`application/zip`). |
+| `POST /api/v1/sunat/comprobantes/{id}/reintentar` | `Ventas:Actualizar` | `204`. Solo para `Fallido` (vuelve a la cola; si la API nunca recibió el documento, el JSON se reconstruye con el mismo `externalId`) o `Pendiente` (solo lo adelanta). Una baja fallida vuelve a `BajaEnCurso`. |
+| `GET /api/v1/empresas/{id}/facturacion-sunat` | Operador de plataforma | `{ empresaId, configurada, habilitado, desdeUtc, tieneApiKey, tieneWebhookSecret, integracionDisponible, rutaWebhook }`. **Nunca** devuelve los secretos. |
+| `PUT /api/v1/empresas/{id}/facturacion-sunat` | Operador de plataforma | Cuerpo `{ apiKey?, webhookSecret?, habilitado, desdeUtc }`, responde `204`. `apiKey` es obligatoria la primera vez; un secreto en `null` conserva el guardado. Queda auditado (`SUNAT_CONFIG_GUARDAR`). |
+| `POST /api/v1/webhooks/sunat/{empresaId}` | Anónimo con firma | Solo para sunat-billing-api: cabecera `X-Webhook-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, t + "." + cuerpo)>`, tolerancia de 5 minutos, cuerpo de hasta 64 KB. |
+
+Los endpoints de comprobantes y de la venta están limitados a tu empresa y a la sucursal de la venta, como las ventas: otra empresa recibe `404` y otra sucursal `403`.
+
+**`estado` de un comprobante**: `comprobanteId`, `tipoComprobante`, `serie`, `numero`, `numeroCompleto`, `estadoComprobante`, `estadoEnvio` (`null` si todavía no entró a la cola), `esBaja`, `ultimoCodigo` (último código de error o de estado, de la API o de SOFIA), `sunatCodigo`, `sunatMensaje`, `advertencias` (`[{ codigo, mensaje }]`; las observaciones de SUNAT usan `codigo = "Sunat.Nota"`), `digestValue`, `intentos`, `proximoIntentoUtc` (solo si está en cola), `enviadoUtc`, `aceptadoUtc`, `puedeReintentar`, `documentoDisponible` (si ya se pueden pedir PDF, XML y CDR), `formatoImpresion` y `facturacionHabilitada`. Nunca incluye la API key ni el id del documento en la API.
+
+**Códigos de error nuevos** (necesitan traducción en la web):
+
+| Código | HTTP | Cuándo |
+|---|:---:|---|
+| `Venta.Boleta.ClienteRequerido` | 400 | Boleta de más de S/ 700 sin cliente identificado, con la facturación habilitada. |
+| `Venta.ClienteFactura.Requerido` | 400 | Factura sin `clienteFactura`. |
+| `Venta.SerieFactura.NoConfigurada` | 400 | La sucursal no tiene serie de factura activa. |
+| `Venta.TipoComprobante.NoPermitido` | 400 | Tipo distinto de boleta o factura. |
+| `CreateVentaCommand.TipoComprobante`, `CreateVentaCommand.ClienteFactura.Requerido`, `CreateVentaCommand.ClienteFactura.SoloFactura`, `CreateVentaCommand.ClienteFactura.Ruc`, `CreateVentaCommand.ClienteFactura.RazonSocial`, `CreateVentaCommand.ClienteFactura.Direccion` (y los mismos con `CompletarVentaCommand.`) | 400 | Validación de los campos nuevos de la venta. |
+| `Devolucion.SerieNotaCredito.LetraNoCoincide` | 400 | Con la facturación habilitada, la sucursal no tiene nota de crédito activa con la letra (`B`/`F`) del comprobante devuelto. |
+| `ProcesarDevolucionCommand.MotivoSunatCatalogo` | 400 | Motivo fuera de `01, 02, 03, 05, 06, 07, 08, 09, 10`. |
+| `Sucursal.CodigoEstablecimiento.Invalido`, `Sucursal.FormatoImpresion.Invalido`, `CreateSucursalCommand.CodigoEstablecimiento`, `CreateSucursalCommand.FormatoImpresion`, `UpdateSucursalCommand.CodigoEstablecimiento`, `UpdateSucursalCommand.FormatoImpresion` | 400 | Código de establecimiento o formato inválidos. |
+| `Medicamento.AfectacionIgv.Invalida`, `ServicioCatalogo.AfectacionIgv.Invalida`, `CreateMedicamentoCommand.AfectacionIgv`, `UpdateMedicamentoCommand.AfectacionIgv`, `CreateServicioCatalogoCommand.AfectacionIgv`, `UpdateServicioCatalogoCommand.AfectacionIgv` | 400 | Afectación IGV desconocida. |
+| `SunatComprobante.NotFound` / `Venta.NotFound` | 404 | El comprobante o la venta no existen en tu empresa. |
+| `SunatComprobante.Forbidden` / `Venta.Forbidden` | 403 | Son de otra sucursal. |
+| `SunatEnvio.NotFound` | 404 | Reintento de un comprobante que aún no entró a la cola. |
+| `SunatEnvio.Reintento.NoPermitido` | 409 | Reintento de un envío que no está `Fallido` ni `Pendiente`. |
+| `SunatEnvio.Identidad.Cambiada` | 409 | Al reconstruir el JSON cambió el `externalId` (no debería pasar). |
+| `SunatEnvio.Peticion.Invalida` y `Sunat.*` del mapeo (`Sunat.Total.NoCuadra`, `Sunat.Linea.PrecioInvalido`, `Sunat.Lineas.Vacias`, `Sunat.Lineas.Demasiadas`, `Sunat.Producto.NoEncontrado`, `Sunat.Venta.NoEncontrada`, `Sunat.Serie.NoEncontrada`, `Sunat.TipoComprobante.NoSoportado`, `Sunat.Devolucion.NoEncontrada`, `Sunat.NotaCredito.OrigenNoEncontrado`, `Sunat.NotaCredito.OrigenNoEnviado`) | 422 | El reintento no pudo reconstruir el documento; también aparecen como `ultimoCodigo` de un envío `Fallido`. |
+| `SunatArchivo.NoDisponible` | 409 | La API todavía no registró el documento (`documentoDisponible = false`). |
+| `SunatArchivo.Formato.Invalido` | 400 | `format` distinto de `a4`, `ticket80` o `ticket58`. |
+| `SunatFacturacion.NoConfigurada` | 409 | La empresa no tiene la facturación habilitada. |
+| `SunatFacturacion.NoDisponible` | 503 | La integración está apagada en el servidor o la clave de cifrado no abre la API key. |
+| `SunatConfiguracion.ApiKey.Requerida` | 400 | Primera configuración sin `apiKey`. |
+| `GuardarConfiguracionSunatCommand.ApiKey.Invalida`, `GuardarConfiguracionSunatCommand.WebhookSecret.Invalido`, `GuardarConfiguracionSunatCommand.DesdeUtc` | 400 | Secretos con espacios o caracteres no ASCII, de más de 500 caracteres, o sin fecha. |
+| `SunatWebhook.Firma.Invalida` / `SunatWebhook.Cuerpo.Invalido` | 401 / 400 | Solo los ve sunat-billing-api. |
+
+Los errores que devuelve sunat-billing-api al pedir PDF, XML o CDR se reenvían con su propio `code` (por ejemplo `Document.NotFound`): `400`, `404`, `409`, `413` y `422` conservan su estado, una API caída o sin respuesta da `503` y cualquier otro error (incluidos sus `401`/`403`) da `502`, para no confundirse con la sesión de SOFIA. Los códigos locales que puede mostrar `ultimoCodigo` además de los de la API: `Sunat.Api.Timeout`, `Sunat.Api.SinConexion`, `Sunat.Api.RespuestaInvalida`, `Sunat.Baja.Solicitada`, `Sunat.Baja.Rechazada`, `Sunat.Baja.SinDocumento` y `Sunat.Baja.EstadoInesperado.<estado>`.
+
+#### Límites conocidos de la facturación electrónica
+
+- **Una sola instancia de la API**: el worker no reparte la cola entre réplicas; dos instancias podrían procesar el mismo envío a la vez (el `externalId` evita el doble cobro, pero no el trabajo duplicado). No escales la Container App a más de una réplica.
+- El **backoff por credenciales rechazadas** (401/403 de la API) vive en memoria y se reinicia al reiniciar la API.
+- No hay **descuentos por línea, líneas gratuitas ni notas de débito** en SOFIA (el cliente HTTP sí expone las notas de débito).
+- Un comprobante **`Rechazado`** por SUNAT no tiene flujo de corrección: hay que emitir otro documento por fuera.
+- **Baja fuera de plazo**: si SUNAT ya no acepta la baja (`Void.Document.DeadlineExceeded`), el envío queda `Fallido` y no hay flujo para emitir la nota de crédito con motivo `01` que corresponde.
+- La **carga masiva** de medicamentos y sucursales no tiene afectación IGV, código de establecimiento ni formato de impresión: usa los valores por defecto.
+- Todavía **no se probó contra una sunat-billing-api real** (Beta): las pruebas de integración usan una API simulada en memoria.
 
 ### Devoluciones y reembolsos
 
 - Procesa devoluciones parciales o totales sobre ventas en estado `Completada` de la sucursal del usuario.
-- Emisión automática de nota de crédito por las líneas devueltas.
+- Emisión automática de nota de crédito por las líneas devueltas. El motivo (`motivoSunatCatalogo`, catálogo 09 de SUNAT) debe ser `01`, `02`, `03`, `05`, `06`, `07`, `08`, `09` o `10`; una devolución parcial usa normalmente `07` (devolución por ítem).
+- La serie de la nota de crédito toma la letra del comprobante devuelto (`B…` para boletas, `F…` para facturas). Con la facturación electrónica habilitada, si la sucursal no tiene esa serie activa la devolución se rechaza (`Devolucion.SerieNotaCredito.LetraNoCoincide`).
 - El reembolso se registra en la caja abierta del cajero que procesa la devolución (es obligatoria); solo los reembolsos en efectivo descuentan del arqueo. La parte cubierta por un seguro no se reembolsa al cliente. La cantidad por línea no puede superar lo vendido menos lo ya devuelto.
 - Destino de mercancía: `Reingreso_Venta` (vuelve al stock) o `Cuarentena_DIGEMID` (no vuelve al stock; el registro de cuarentena se crea aparte en el módulo DIGEMID).
 
@@ -165,7 +306,7 @@ sofia-apis/
 │   ├── SOFIA.Infrastructure/       # EF Core 10, SQL Server, Auth, MailKit, Gemini, Presidio
 │   ├── SOFIA.API/                  # ASP.NET Core 10 Web API, Controllers REST, Middlewares
 │   ├── SOFIA.SharedKernel/         # Punto de extensión para registros compartidos (hoy vacío)
-│   ├── SOFIA.DbUp/                 # Consola DbUp con 28 scripts de migración SQL Server
+│   ├── SOFIA.DbUp/                 # Consola DbUp con 41 scripts de migración SQL Server
 │   ├── SOFIA.PresidioAPI/          # Microservicio Python 3.10 (FastAPI + spaCy)
 │   ├── SOFIA.UnitTests/            # xUnit + Moq + FluentAssertions (Domain y Application)
 │   ├── SOFIA.ArchitectureTests/    # NetArchTest (dependencias entre capas y autorización declarada)
@@ -179,7 +320,7 @@ Toda petición pasa por estos behaviors, en este orden:
 3. `TransactionBehavior<,>`: abre una transacción por cada command (`ICommand`); las queries no.
 4. `AuditBehavior<,>`: para los commands sensibles (`IAuditableCommand`) registra un evento en `Auditoria_Eventos_Seguridad` dentro de la misma transacción.
 
-**Operaciones auditadas** (quién, qué, cuándo, IP): anulación de ventas, devoluciones, ajustes directos de stock, apertura y cierre de caja, roles, permisos, cuentas y sucursales asignadas, cambio y restablecimiento de contraseña, series fiscales y edición de la empresa.
+**Operaciones auditadas** (quién, qué, cuándo, IP): anulación de ventas, devoluciones, ajustes directos de stock, apertura y cierre de caja, roles, permisos, cuentas y sucursales asignadas, cambio y restablecimiento de contraseña, series fiscales, edición de la empresa, configuración de la facturación electrónica (`SUNAT_CONFIG_GUARDAR`) y reintento manual de envíos a SUNAT (`SUNAT_ENVIO_REINTENTAR`).
 
 ### Contrato de errores
 Errores en formato `ProblemDetails` con la extensión `code` (clave i18n del frontend). Los conflictos de concurrencia y los duplicados responden `409`.
@@ -195,7 +336,7 @@ Errores en formato `ProblemDetails` con la extensión `code` (clave i18n del fro
 | **Versionado de API** | Asp.Versioning.Http | 10.0.0 (Prefijo `/api/v1/`) |
 | **ORM / Acceso a Datos**| EF Core + SQL Server Provider | 10.0.7 |
 | **Base de Datos** | Microsoft SQL Server | 2022 (`2022-latest`) |
-| **Migraciones de Esquema**| DbUp SQL Server | 7.2.0 (28 scripts versionados) |
+| **Migraciones de Esquema**| DbUp SQL Server | 7.2.0 (41 scripts versionados) |
 | **CQRS** | MediatR | 14.1.0 |
 | **Validación** | FluentValidation | 11.11.0 |
 | **Autenticación** | JWT Bearer + Refresh Token Cookie | 10.0.7 (Tokens 8.18.0) |
@@ -239,6 +380,9 @@ Las variables en mayúsculas solo las lee `docker-compose.yml`, que las traduce 
 | `Email:FromDisplayName` | `Email__FromDisplayName` | No | Nombre visible del remitente (default `SOFIA`). |
 | `Email:Smtp:UserName` / `Email:Smtp:Password` | `Email__Smtp__UserName` / `Email__Smtp__Password` | No | Opcionales; se configuran juntos. |
 | `Email:AzureCommunication:ConnectionString` | `Email__AzureCommunication__ConnectionString` / `EMAIL_ACS_CONNECTION_STRING` | **Sí (si ACS)** | Connection string de Azure Communication Services. |
+| `SunatBilling:BaseUrl` | `SunatBilling__BaseUrl` / `SUNAT_BILLING_BASE_URL` | No | URL de sunat-billing-api; vacía apaga la facturación electrónica (ver [Facturación electrónica](#facturación-electrónica-sunat-billing-api)). |
+| `SunatBilling:EncryptionKey` | `SunatBilling__EncryptionKey` / `SUNAT_BILLING_ENCRYPTION_KEY` | **Sí si hay `BaseUrl`** | Base64 de 32 bytes que cifra las credenciales SUNAT de cada empresa. |
+| `SunatBilling:TimeoutSeconds` / `SunatBilling:PollSeconds` | `SunatBilling__TimeoutSeconds` / `SunatBilling__PollSeconds` | No | Timeout por llamada (default `90`) y periodo del worker (default `10`). |
 | `AllowedOrigins` | `AllowedOrigins__0` | **Sí en Producción** | Lista de dominios permitidos para CORS. |
 | `AllowedHosts` | `AllowedHosts` | **Sí fuera de local** | Hosts aceptados; el valor por defecto solo admite `localhost`. |
 | `ForwardedHeaders:KnownProxies` | `ForwardedHeaders__KnownProxies__0` | No | IPs de los proxies de confianza. Sin esto, detrás de un proxy todos los clientes comparten IP para el rate limiting y la auditoría. |
@@ -292,7 +436,7 @@ dotnet user-secrets set "Email:Smtp:UseSsl" "false" --project src/SOFIA.API/SOFI
 ```
 
 ### Paso 3: Aplicar migraciones a la base de datos (DbUp)
-Ejecuta la consola DbUp para aprovisionar la base `SofiaDb` y los 28 scripts versionados:
+Ejecuta la consola DbUp para aprovisionar la base `SofiaDb` y los 41 scripts versionados:
 ```bash
 dotnet run --project src/SOFIA.DbUp/SOFIA.DbUp.csproj
 ```
@@ -342,7 +486,7 @@ En push o PR a `main` y los lunes: build con SonarAnalyzer más pruebas unitaria
 | **Cifrado de PII en Reposo** | Los datos de pacientes y recetas no están cifrados a nivel de columna en SQL Server. |
 | **Privilegios de Base de Datos** | El entorno local y `docker-compose` usan la cuenta de superusuario `sa`. Falta configurar un usuario de aplicación con mínimo privilegio. |
 | **Endpoint de Anonimización** | `POST /api/v1/auditoria/anonimizar` responde `501 Not Implemented`. |
-| **SUNAT** | No hay emisión electrónica: los comprobantes quedan como `NoEnviado`. Falta integrar un OSE/PSE homologado y la firma con certificado digital. |
+| **SUNAT** | La emisión electrónica pasa por sunat-billing-api y tiene límites propios (una sola instancia de la API, sin descuentos ni notas de débito, sin flujo de corrección de rechazados, aún no probada contra una API real): ver [Límites conocidos de la facturación electrónica](#límites-conocidos-de-la-facturación-electrónica). Sin `SunatBilling:BaseUrl` los comprobantes quedan como `NoEnviado`. |
 | **Consulta de auditoría** | Los eventos se registran en `Auditoria_Eventos_Seguridad`, pero no existe ninguna consulta ni endpoint para leerlos: hoy solo se pueden revisar directamente en la base de datos. |
 | **Imagen de receta** | La imagen original se envía a Gemini para el OCR; solo el texto extraído se anonimiza antes del segundo paso. |
 | **Cuarentena DIGEMID** | No hay operación para liberar o resolver una cuarentena registrada. |

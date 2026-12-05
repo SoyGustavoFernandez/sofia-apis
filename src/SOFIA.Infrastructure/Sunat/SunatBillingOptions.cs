@@ -1,0 +1,39 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace SOFIA.Infrastructure.Sunat;
+
+public sealed class SunatBillingOptions
+{
+    public const string SectionName = "SunatBilling";
+    public const int EncryptionKeyBytes = 32;
+
+    // Empty keeps the integration off
+    public string BaseUrl { get; set; } = string.Empty;
+
+    // Base64 of 32 random bytes, it protects the secrets of every company stored in the database
+    public string EncryptionKey { get; set; } = string.Empty;
+
+    // The API answers after calling SUNAT, so it is longer than usual
+    [Range(1, 600)]
+    public int TimeoutSeconds { get; set; } = 90;
+
+    [Range(1, 3600)]
+    public int PollSeconds { get; set; } = 10;
+
+    public bool Habilitado => !string.IsNullOrWhiteSpace(BaseUrl);
+
+    // The trailing slash keeps a path prefix of the base URL when the relative routes are appended
+    public bool TryGetBaseUri(out Uri? uri) =>
+        Uri.TryCreate($"{(BaseUrl ?? string.Empty).Trim().TrimEnd('/')}/", UriKind.Absolute, out uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        && uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0;
+
+    public bool TryGetEncryptionKey(out byte[] key)
+    {
+        // The extra room tells a longer key apart from a valid one
+        var buffer = new byte[EncryptionKeyBytes + 1];
+        var valid = Convert.TryFromBase64String(EncryptionKey ?? string.Empty, buffer, out var written) && written == EncryptionKeyBytes;
+        key = valid ? buffer[..EncryptionKeyBytes] : [];
+        return valid;
+    }
+}

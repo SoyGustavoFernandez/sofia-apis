@@ -88,6 +88,19 @@ public class VentaDetalleFactoryTests
     private Task<Result<DetallesVentaConstruidos>> Build(List<CreateVentaDetailDto> dtos, Guid? clienteId, Guid? ventaIdExcluida = null, bool exigirRegistroReceta = false) =>
         VentaDetalleFactory.BuildAsync(_dbContextMock.Object, dtos, _sucursalId, clienteId, ventaIdExcluida, exigirRegistroReceta, CancellationToken.None);
 
+    [Fact]
+    public async Task BuildAsync_ExemptProduct_SnapshotsItsAffectationOnTheLine()
+    {
+        SetupMocks(CondicionVenta.VentaLibreOTC);
+        var exonerado = Medicamento.Create("COD-EXO", "Exonerado", Guid.NewGuid(), Guid.NewGuid(), CondicionVenta.VentaLibreOTC, 5, AfectacionIgv.Exonerado).Value!;
+        exonerado.SetId(_productoOtcId);
+        _ = _dbContextMock.Setup(c => c.Medicamentos).Returns(new List<Medicamento> { exonerado }.BuildMockDbSet().Object);
+
+        var result = await Build([new CreateVentaDetailDto(_loteOtcId, 1)], _clienteId);
+
+        _ = result.Value!.Detalles.Single().AfectacionIgv.Should().Be(AfectacionIgv.Exonerado);
+    }
+
     [Theory]
     [InlineData(24)]
     [InlineData(36)]

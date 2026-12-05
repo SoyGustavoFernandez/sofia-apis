@@ -48,6 +48,10 @@ public sealed class SunatComprobanteEmitidoConfiguration : IEntityTypeConfigurat
             .HasMaxLength(200)
             .IsRequired();
 
+        _ = builder.Property(x => x.DireccionCliente)
+            .HasColumnName("Direccion_Cliente")
+            .HasMaxLength(SunatComprobanteEmitido.DireccionClienteMaxLength);
+
         _ = builder.Property(x => x.MontoGravadoIgv)
             .HasColumnName("Monto_Gravado_IGV")
             .HasPrecision(12, 2)
@@ -55,6 +59,11 @@ public sealed class SunatComprobanteEmitidoConfiguration : IEntityTypeConfigurat
 
         _ = builder.Property(x => x.MontoExonerado)
             .HasColumnName("Monto_Exonerado")
+            .HasPrecision(12, 2)
+            .IsRequired();
+
+        _ = builder.Property(x => x.MontoInafecto)
+            .HasColumnName("Monto_Inafecto")
             .HasPrecision(12, 2)
             .IsRequired();
 
@@ -75,7 +84,9 @@ public sealed class SunatComprobanteEmitidoConfiguration : IEntityTypeConfigurat
         _ = builder.Property(x => x.EstadoAceptacion)
             .HasColumnName("Estado_Aceptacion")
             .HasMaxLength(20)
-            .IsRequired();
+            .IsRequired()
+            // A void made while the billing answer was in flight is never overwritten
+            .IsConcurrencyToken();
 
         _ = builder.Property(x => x.RutaArchivoXml)
             .HasColumnName("Ruta_Archivo_XML")

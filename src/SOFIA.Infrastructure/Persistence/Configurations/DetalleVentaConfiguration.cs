@@ -43,6 +43,13 @@ public class DetalleVentaConfiguration : IEntityTypeConfiguration<DetalleVenta>
             .HasColumnName("Cantidad_En_Presentacion")
             .HasPrecision(12, 4);
 
+        _ = builder.Property(x => x.AfectacionIgv)
+            .HasConversion<string>()
+            .HasColumnName("Afectacion_IGV")
+            .HasMaxLength(10)
+            .IsUnicode(false)
+            .IsRequired();
+
         _ = builder.HasOne(x => x.Venta)
             .WithMany(v => v.Detalles)
             .HasForeignKey(x => x.VentaId)

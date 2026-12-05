@@ -22,5 +22,11 @@ public class ServicioCatalogoConfiguration : IEntityTypeConfiguration<ServicioCa
 
         _ = builder.Property(x => x.Precio)
             .HasPrecision(10, 2);
+
+        _ = builder.Property(x => x.AfectacionIgv)
+            .HasConversion<string>()
+            .HasMaxLength(10)
+            .IsUnicode(false)
+            .IsRequired();
     }
 }

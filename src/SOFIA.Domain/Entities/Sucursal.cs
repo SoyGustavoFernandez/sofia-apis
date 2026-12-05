@@ -17,6 +17,10 @@ public class Sucursal : BaseEntity
     public Guid? Gerente_ID { get; private set; }
     public virtual Empleado? Gerente { get; }
 
+    // SUNAT establishment code, 0000 is the fiscal address and annexes start at 0001
+    public string? CodigoEstablecimiento { get; private set; }
+    public string FormatoImpresion { get; private set; } = Enums.FormatoImpresion.Ticket80;
+
     // Base employees at this branch
     public virtual ICollection<Empleado> Empleados { get; private set; } = [];
 
@@ -101,6 +105,28 @@ public class Sucursal : BaseEntity
         Numero_Licencia = numeroLicencia;
         Gerente_ID = gerenteId;
 
+        return Result.Success();
+    }
+
+    // A null value keeps the stored one and an empty code removes it
+    public Result ConfigurarFacturacion(string? codigoEstablecimiento, string? formatoImpresion)
+    {
+        if (!string.IsNullOrEmpty(codigoEstablecimiento) && (codigoEstablecimiento.Length != 4 || !codigoEstablecimiento.All(char.IsAsciiDigit)))
+        {
+            return Result.Failure(Error.Validation("Sucursal.CodigoEstablecimiento.Invalido", "The establishment code must be 4 digits."));
+        }
+
+        if (formatoImpresion is not null && !Enums.FormatoImpresion.EsValido(formatoImpresion))
+        {
+            return Result.Failure(Error.Validation("Sucursal.FormatoImpresion.Invalido", "The print format must be a4, ticket80 or ticket58."));
+        }
+
+        if (codigoEstablecimiento is not null)
+        {
+            CodigoEstablecimiento = codigoEstablecimiento.Length == 0 ? null : codigoEstablecimiento;
+        }
+
+        FormatoImpresion = formatoImpresion ?? FormatoImpresion;
         return Result.Success();
     }
 }

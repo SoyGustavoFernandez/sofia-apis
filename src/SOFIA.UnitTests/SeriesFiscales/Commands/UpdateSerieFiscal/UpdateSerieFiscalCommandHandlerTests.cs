@@ -104,6 +104,22 @@ public class UpdateSerieFiscalCommandHandlerTests
         _ = _serie.EsActiva.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("FC01", true)]
+    [InlineData("BC02", false)]
+    public async Task Handle_ActivatingCreditNoteSeries_ComparesOnlyTheSameLetter(string otraActiva, bool permitida)
+    {
+        var serieNc = SunatSerieFiscal.Create(_sucursal.Id, TipoComprobante.NotaCredito, "BC01", 0, SunatSerieFiscal.EstadoInactiva).Value!;
+        _series.Add(serieNc);
+        _series.Add(SunatSerieFiscal.Create(_sucursal.Id, TipoComprobante.NotaCredito, otraActiva, 0, SunatSerieFiscal.EstadoActiva).Value!);
+        var command = new UpdateSerieFiscalCommand(serieNc.Id, _sucursal.Id, TipoComprobante.NotaCredito, "BC01", 0, SunatSerieFiscal.EstadoActiva);
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        _ = result.IsSuccess.Should().Be(permitida);
+        _ = serieNc.EsActiva.Should().Be(permitida);
+    }
+
     [Fact]
     public async Task Handle_ShouldReturnConflict_WhenNewPrefixIsTakenForTheType()
     {

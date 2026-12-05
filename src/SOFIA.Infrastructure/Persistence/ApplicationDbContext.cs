@@ -60,6 +60,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<MagistralConsumoInsumo> MagistralesConsumosInsumo => Set<MagistralConsumoInsumo>();
     public DbSet<SunatSerieFiscal> SUNATSeriesFiscales => Set<SunatSerieFiscal>();
     public DbSet<SunatComprobanteEmitido> SUNATComprobantesEmitidos => Set<SunatComprobanteEmitido>();
+    public DbSet<SunatEnvio> SUNATEnvios => Set<SunatEnvio>();
+    public DbSet<SunatTenantConfig> SUNATConfiguraciones => Set<SunatTenantConfig>();
     public DbSet<AuditoriaEventoSeguridad> AuditoriasEventosSeguridad => Set<AuditoriaEventoSeguridad>();
     public DbSet<SistemaOutboxEvento> SistemaOutboxEventos => Set<SistemaOutboxEvento>();
     public DbSet<RegistroPrivacidadPresidio> RegistrosPrivacidadPresidio => Set<RegistroPrivacidadPresidio>();
@@ -191,6 +193,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         var tenant = entry.Property(nameof(Domain.Common.BaseEntity.TenantId));
         tenant.CurrentValue ??= CurrentEmpresaId;
     }
+
+    public void DescartarCambios() => ChangeTracker.Clear();
 
     public async Task<int> IncrementarCorrelativoSunatAsync(Guid serieId, CancellationToken cancellationToken)
     {

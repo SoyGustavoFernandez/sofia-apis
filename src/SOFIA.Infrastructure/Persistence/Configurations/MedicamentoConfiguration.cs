@@ -46,6 +46,13 @@ public class MedicamentoConfiguration : IEntityTypeConfiguration<Medicamento>
             .HasColumnName("Precio_Venta_Base")
             .HasColumnType("DECIMAL(10,2)");
 
+        _ = builder.Property(x => x.AfectacionIgv)
+            .HasConversion<string>()
+            .HasColumnName("Afectacion_IGV")
+            .HasMaxLength(10)
+            .IsUnicode(false)
+            .IsRequired();
+
         _ = builder.HasOne(x => x.Laboratorio)
             .WithMany()
             .HasForeignKey(x => x.LaboratorioId)

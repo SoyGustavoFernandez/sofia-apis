@@ -36,8 +36,10 @@ public static class SerieFiscalConflictChecker
             return Result.Success();
         }
 
+        // A branch may keep one B and one F credit note series active, an empty letter matches every series of other types
+        var letra = tipo == TipoComprobante.NotaCredito && prefijo.Length > 0 ? prefijo[..1] : string.Empty;
         var otraActiva = await context.SUNATSeriesFiscales
-            .AnyAsync(s => s.Id != serieId && s.SucursalId == sucursalId && s.TipoComprobante == tipo && s.EstadoSerie == SunatSerieFiscal.EstadoActiva && !s.IsDeleted, cancellationToken);
+            .AnyAsync(s => s.Id != serieId && s.SucursalId == sucursalId && s.TipoComprobante == tipo && s.PrefijoSerie.StartsWith(letra) && s.EstadoSerie == SunatSerieFiscal.EstadoActiva && !s.IsDeleted, cancellationToken);
 
         return otraActiva
             ? Result.Failure(Error.Conflict("SerieFiscal.ActivaDuplicada", "The branch already has an active series of this document type."), 409)

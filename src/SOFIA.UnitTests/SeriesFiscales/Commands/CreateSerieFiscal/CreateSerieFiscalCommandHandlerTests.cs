@@ -95,6 +95,24 @@ public class CreateSerieFiscalCommandHandlerTests
         _ = result.IsSuccess.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("BC01", "FC01", true)]
+    [InlineData("FC01", "BC01", true)]
+    [InlineData("BC01", "BC02", false)]
+    [InlineData("FC01", "FC02", false)]
+    public async Task Handle_ActiveCreditNoteSeries_AllowsOnePerLetter(string existente, string nueva, bool permitida)
+    {
+        _series.Add(SunatSerieFiscal.Create(_sucursal.Id, TipoComprobante.NotaCredito, existente, 5, SunatSerieFiscal.EstadoActiva).Value!);
+
+        var result = await CreateHandler().Handle(Command(TipoComprobante.NotaCredito, nueva), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().Be(permitida);
+        if (!permitida)
+        {
+            _ = result.Error.Code.Should().Be("SerieFiscal.ActivaDuplicada");
+        }
+    }
+
     [Fact]
     public async Task Handle_ShouldMapUniqueIndexRace_ToConflict()
     {

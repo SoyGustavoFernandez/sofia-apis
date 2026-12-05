@@ -1,4 +1,5 @@
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Domain.Entities;
 
@@ -12,9 +13,12 @@ public sealed class VentaServicio : BaseEntity
     public Guid CitaId { get; private set; }
     public decimal Precio { get; private set; }
 
-    public static Result<VentaServicio> Create(Guid servicioId, Guid citaId, decimal precio) => servicioId == Guid.Empty || citaId == Guid.Empty || precio <= 0
+    // Snapshot of the service at sale time
+    public AfectacionIgv AfectacionIgv { get; private set; }
+
+    public static Result<VentaServicio> Create(Guid servicioId, Guid citaId, decimal precio, AfectacionIgv afectacionIgv = AfectacionIgv.Gravado) => servicioId == Guid.Empty || citaId == Guid.Empty || precio <= 0
             ? Result.Failure<VentaServicio>(Error.Validation("VentaServicio.Datos", "Service, appointment and a positive price are required."))
-            : Result.Success(new VentaServicio { ServicioId = servicioId, CitaId = citaId, Precio = precio });
+            : Result.Success(new VentaServicio { ServicioId = servicioId, CitaId = citaId, Precio = precio, AfectacionIgv = afectacionIgv });
 
     internal void SetVentaId(Guid ventaId) => VentaId = ventaId;
 }

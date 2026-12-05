@@ -30,6 +30,24 @@ public class SucursalConfiguration : IEntityTypeConfiguration<Sucursal>
             .HasMaxLength(50)
             .IsRequired();
 
+        _ = builder.Property(x => x.CodigoEstablecimiento)
+            .HasColumnName("Codigo_Establecimiento")
+            .HasMaxLength(4)
+            .IsUnicode(false)
+            .IsFixedLength();
+
+        _ = builder.Property(x => x.FormatoImpresion)
+            .HasColumnName("Formato_Impresion")
+            .HasMaxLength(10)
+            .IsUnicode(false)
+            .IsRequired();
+
+        _ = builder.ToTable(t =>
+        {
+            _ = t.HasCheckConstraint("CHK_Sucursales_Codigo_Establecimiento", "[Codigo_Establecimiento] LIKE '[0-9][0-9][0-9][0-9]'");
+            _ = t.HasCheckConstraint("CHK_Sucursales_Formato_Impresion", "[Formato_Impresion] IN ('a4', 'ticket80', 'ticket58')");
+        });
+
         _ = builder.Property(x => x.EmpresaId)
             .HasColumnName("Empresa_ID");
 

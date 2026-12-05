@@ -19,6 +19,7 @@ public class VentaServicioConfiguration : IEntityTypeConfiguration<VentaServicio
         _ = builder.Property(x => x.ServicioId).HasColumnName("Servicio_ID");
         _ = builder.Property(x => x.CitaId).HasColumnName("Cita_ID");
         _ = builder.Property(x => x.Precio).HasPrecision(10, 2);
+        _ = builder.Property(x => x.AfectacionIgv).HasConversion<string>().HasMaxLength(10).IsUnicode(false).IsRequired();
 
         _ = builder.HasOne<Venta>()
             .WithMany(v => v.Servicios)

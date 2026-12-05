@@ -17,6 +17,8 @@ public sealed class Medicamento : BaseEntity
     // file. New/edited records always carry a real value — see ValidateFields.
     public decimal? PrecioVentaBase { get; private set; }
 
+    public Enums.AfectacionIgv AfectacionIgv { get; private set; }
+
     // Navigation Properties
     public Laboratorio? Laboratorio { get; }
     public UnidadMedida? UnidadBase { get; }
@@ -36,9 +38,10 @@ public sealed class Medicamento : BaseEntity
         Guid laboratorioId,
         Guid unidadBaseId,
         Enums.CondicionVenta condicionVenta,
-        decimal? precioVentaBase = null)
+        decimal? precioVentaBase = null,
+        Enums.AfectacionIgv afectacionIgv = Enums.AfectacionIgv.Gravado)
     {
-        var error = ValidateFields(codigoNacional, nombreComercial, laboratorioId, unidadBaseId, precioVentaBase);
+        var error = ValidateFields(codigoNacional, nombreComercial, laboratorioId, unidadBaseId, precioVentaBase) ?? ValidateAfectacion(afectacionIgv);
         if (error is not null)
         {
             return Result.Failure<Medicamento>(error);
@@ -51,7 +54,8 @@ public sealed class Medicamento : BaseEntity
             LaboratorioId = laboratorioId,
             UnidadBaseId = unidadBaseId,
             CondicionVenta = condicionVenta,
-            PrecioVentaBase = precioVentaBase
+            PrecioVentaBase = precioVentaBase,
+            AfectacionIgv = afectacionIgv
         });
     }
 
@@ -61,9 +65,10 @@ public sealed class Medicamento : BaseEntity
         Guid laboratorioId,
         Guid unidadBaseId,
         Enums.CondicionVenta condicionVenta,
-        decimal? precioVentaBase = null)
+        decimal? precioVentaBase = null,
+        Enums.AfectacionIgv? afectacionIgv = null)
     {
-        var error = ValidateFields(codigoNacional, nombreComercial, laboratorioId, unidadBaseId, precioVentaBase);
+        var error = ValidateFields(codigoNacional, nombreComercial, laboratorioId, unidadBaseId, precioVentaBase) ?? ValidateAfectacion(afectacionIgv ?? AfectacionIgv);
         if (error is not null)
         {
             return Result.Failure(error);
@@ -75,9 +80,13 @@ public sealed class Medicamento : BaseEntity
         UnidadBaseId = unidadBaseId;
         CondicionVenta = condicionVenta;
         PrecioVentaBase = precioVentaBase;
+        AfectacionIgv = afectacionIgv ?? AfectacionIgv;
 
         return Result.Success();
     }
+
+    private static Error? ValidateAfectacion(Enums.AfectacionIgv afectacion) =>
+        Enum.IsDefined(afectacion) ? null : Error.Validation("Medicamento.AfectacionIgv.Invalida", "Unknown IGV affectation.");
 
     private static Error? ValidateFields(
         string codigoNacional,

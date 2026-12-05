@@ -63,8 +63,15 @@ public sealed class SunatSerieFiscalConfiguration : IEntityTypeConfiguration<Sun
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
-        // At most one active series per branch and document type
-        _ = builder.HasIndex(x => new { x.SucursalId, x.TipoComprobante })
+        // Credit notes need one active series per letter, every other type keeps a single one
+        _ = builder.Property<string>("LetraNotaCredito")
+            .HasColumnName("Letra_Nota_Credito")
+            .HasMaxLength(1)
+            .IsUnicode(false)
+            .HasComputedColumnSql("CAST(CASE WHEN [Tipo_Comprobante] = '07' THEN LEFT([Prefijo_Serie], 1) ELSE '' END AS VARCHAR(1))", stored: true);
+
+        // At most one active series per branch, document type and credit note letter
+        _ = builder.HasIndex("SucursalId", "TipoComprobante", "LetraNotaCredito")
             .HasDatabaseName(SerieFiscalIndexes.ActivaPorSucursalTipo)
             .IsUnique()
             .HasFilter("[Estado_Serie] = 'Activa' AND [IsDeleted] = 0");

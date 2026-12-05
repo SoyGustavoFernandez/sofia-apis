@@ -1,4 +1,5 @@
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Domain.Entities;
 
@@ -14,15 +15,17 @@ public sealed class ServicioCatalogo : BaseEntity
     public decimal Precio { get; private set; }
     public bool AplicaMedicamento { get; private set; }
     public bool RegistraResultado { get; private set; }
+    public AfectacionIgv AfectacionIgv { get; private set; }
 
-    public static Result<ServicioCatalogo> Create(string nombre, decimal precio, bool aplicaMedicamento = false, bool registraResultado = false)
+    public static Result<ServicioCatalogo> Create(string nombre, decimal precio, bool aplicaMedicamento = false, bool registraResultado = false, AfectacionIgv afectacionIgv = AfectacionIgv.Gravado)
     {
         var servicio = new ServicioCatalogo();
-        var result = servicio.Update(nombre, precio, aplicaMedicamento, registraResultado);
+        var result = servicio.Update(nombre, precio, aplicaMedicamento, registraResultado, afectacionIgv);
         return result.IsSuccess ? Result.Success(servicio) : Result.Failure<ServicioCatalogo>(result.Error);
     }
 
-    public Result Update(string nombre, decimal precio, bool aplicaMedicamento, bool registraResultado)
+    // A null affectation keeps the stored one
+    public Result Update(string nombre, decimal precio, bool aplicaMedicamento, bool registraResultado, AfectacionIgv? afectacionIgv = null)
     {
         if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim().Length > NombreMaxLength)
         {
@@ -34,10 +37,16 @@ public sealed class ServicioCatalogo : BaseEntity
             return Result.Failure(Error.Validation("ServicioCatalogo.Precio", "Price must be greater than zero."));
         }
 
+        if (afectacionIgv is { } afectacion && !Enum.IsDefined(afectacion))
+        {
+            return Result.Failure(Error.Validation("ServicioCatalogo.AfectacionIgv.Invalida", "Unknown IGV affectation."));
+        }
+
         Nombre = nombre.Trim();
         Precio = precio;
         AplicaMedicamento = aplicaMedicamento;
         RegistraResultado = registraResultado;
+        AfectacionIgv = afectacionIgv ?? AfectacionIgv;
         return Result.Success();
     }
 }

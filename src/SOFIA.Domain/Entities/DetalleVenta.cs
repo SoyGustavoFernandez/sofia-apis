@@ -1,4 +1,5 @@
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Domain.Entities;
 
@@ -15,6 +16,9 @@ public sealed class DetalleVenta : BaseEntity
     public Guid? PresentacionVentaId { get; private set; }
     public decimal? CantidadEnPresentacion { get; private set; }
 
+    // Snapshot of the product at sale time
+    public AfectacionIgv AfectacionIgv { get; private set; }
+
     // Navigation Properties
     public Venta? Venta { get; }
     public LoteInventario? Lote { get; }
@@ -27,7 +31,8 @@ public sealed class DetalleVenta : BaseEntity
         decimal costoHistorico,
         Guid? recetaId = null,
         Guid? presentacionVentaId = null,
-        decimal? cantidadEnPresentacion = null)
+        decimal? cantidadEnPresentacion = null,
+        AfectacionIgv afectacionIgv = AfectacionIgv.Gravado)
     {
         if (loteId == Guid.Empty)
         {
@@ -52,7 +57,8 @@ public sealed class DetalleVenta : BaseEntity
             CostoUnitarioHistorico = costoHistorico,
             RecetaId = recetaId,
             PresentacionVentaId = presentacionVentaId,
-            CantidadEnPresentacion = cantidadEnPresentacion
+            CantidadEnPresentacion = cantidadEnPresentacion,
+            AfectacionIgv = afectacionIgv
         });
     }
 

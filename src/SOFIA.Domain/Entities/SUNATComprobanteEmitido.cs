@@ -5,6 +5,8 @@ namespace SOFIA.Domain.Entities;
 
 public sealed class SunatComprobanteEmitido : BaseEntity
 {
+    public const int DireccionClienteMaxLength = 200;
+
     private SunatComprobanteEmitido() { }
 
     public Guid TransaccionId { get; private set; }
@@ -14,8 +16,12 @@ public sealed class SunatComprobanteEmitido : BaseEntity
     public string TipoDocIdentidadCliente { get; private set; } = string.Empty;
     public string NumeroIdentidadCliente { get; private set; } = string.Empty;
     public string RazonSocialCliente { get; private set; } = string.Empty;
+
+    // Only invoices carry it, it is printed and sent to the billing API
+    public string? DireccionCliente { get; private set; }
     public decimal MontoGravadoIgv { get; private set; }
     public decimal MontoExonerado { get; private set; }
+    public decimal MontoInafecto { get; private set; }
     public decimal MontoTotalIgv { get; private set; }
     public decimal MontoTotalVenta { get; private set; }
     public string? HashFirmaDigital { get; private set; }
@@ -44,7 +50,9 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         string? rutaArchivoXml,
         string? rutaArchivoCdr,
         string? urlPublicaVerificacion,
-        DateTime? fechaEmision = null)
+        DateTime? fechaEmision = null,
+        decimal montoInafecto = 0,
+        string? direccionCliente = null)
     {
         var idError = ValidateIds(transaccionId, serieId, numeroCorrelativo);
         if (idError is not null)
@@ -58,7 +66,12 @@ public sealed class SunatComprobanteEmitido : BaseEntity
             return clientError;
         }
 
-        var montoError = ValidateMontos(montoGravadoIgv, montoExonerado, montoTotalIgv, montoTotalVenta);
+        if (direccionCliente is { Length: > DireccionClienteMaxLength })
+        {
+            return Result.Failure<SunatComprobanteEmitido>(Error.Validation("SunatComprobanteEmitido.DireccionCliente", "Direccion Cliente must not exceed 200 characters."));
+        }
+
+        var montoError = ValidateMontos(montoGravadoIgv, montoExonerado, montoInafecto, montoTotalIgv, montoTotalVenta);
         if (montoError is not null)
         {
             return montoError;
@@ -79,8 +92,10 @@ public sealed class SunatComprobanteEmitido : BaseEntity
             TipoDocIdentidadCliente = tipoDocIdentidadCliente,
             NumeroIdentidadCliente = numeroIdentidadCliente,
             RazonSocialCliente = razonSocialCliente,
+            DireccionCliente = string.IsNullOrWhiteSpace(direccionCliente) ? null : direccionCliente,
             MontoGravadoIgv = montoGravadoIgv,
             MontoExonerado = montoExonerado,
+            MontoInafecto = montoInafecto,
             MontoTotalIgv = montoTotalIgv,
             MontoTotalVenta = montoTotalVenta,
             HashFirmaDigital = hashFirmaDigital,
@@ -106,7 +121,8 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         string estadoAceptacion,
         string? rutaArchivoXml,
         string? rutaArchivoCdr,
-        string? urlPublicaVerificacion)
+        string? urlPublicaVerificacion,
+        decimal? montoInafecto = null)
     {
         var idError = ValidateIds(transaccionId, serieId, numeroCorrelativo);
         if (idError is not null)
@@ -120,7 +136,7 @@ public sealed class SunatComprobanteEmitido : BaseEntity
             return clientError;
         }
 
-        var montoError = ValidateMontos(montoGravadoIgv, montoExonerado, montoTotalIgv, montoTotalVenta);
+        var montoError = ValidateMontos(montoGravadoIgv, montoExonerado, montoInafecto ?? MontoInafecto, montoTotalIgv, montoTotalVenta);
         if (montoError is not null)
         {
             return montoError;
@@ -140,6 +156,7 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         RazonSocialCliente = razonSocialCliente;
         MontoGravadoIgv = montoGravadoIgv;
         MontoExonerado = montoExonerado;
+        MontoInafecto = montoInafecto ?? MontoInafecto;
         MontoTotalIgv = montoTotalIgv;
         MontoTotalVenta = montoTotalVenta;
         HashFirmaDigital = hashFirmaDigital;
@@ -160,6 +177,35 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         }
 
         EstadoAceptacion = EstadoComprobanteSunat.Anulado;
+        return Result.Success();
+    }
+
+    // Copies what the billing API declared, a locally voided document keeps its Anulado state
+    public Result RegistrarRespuestaSunat(
+        string? hash,
+        string estado,
+        string? urlXml,
+        string? urlCdr,
+        decimal gravado,
+        decimal exonerado,
+        decimal inafecto,
+        decimal igv)
+    {
+        var error = ValidateMontos(gravado, exonerado, inafecto, igv, MontoTotalVenta)
+            ?? ValidateOptionalFields(hash, estado, urlXml, urlCdr, UrlPublicaVerificacion);
+        if (error is not null)
+        {
+            return Result.Failure(error.Error);
+        }
+
+        HashFirmaDigital = hash ?? HashFirmaDigital;
+        EstadoAceptacion = EstadoAceptacion == EstadoComprobanteSunat.Anulado ? EstadoAceptacion : estado;
+        RutaArchivoXml = urlXml ?? RutaArchivoXml;
+        RutaArchivoCdr = urlCdr ?? RutaArchivoCdr;
+        MontoGravadoIgv = gravado;
+        MontoExonerado = exonerado;
+        MontoInafecto = inafecto;
+        MontoTotalIgv = igv;
         return Result.Success();
     }
 
@@ -220,7 +266,7 @@ public sealed class SunatComprobanteEmitido : BaseEntity
     }
 
     private static Result<SunatComprobanteEmitido>? ValidateMontos(
-        decimal montoGravadoIgv, decimal montoExonerado, decimal montoTotalIgv, decimal montoTotalVenta)
+        decimal montoGravadoIgv, decimal montoExonerado, decimal montoInafecto, decimal montoTotalIgv, decimal montoTotalVenta)
     {
         if (montoGravadoIgv < 0)
         {
@@ -230,6 +276,11 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         if (montoExonerado < 0)
         {
             return Result.Failure<SunatComprobanteEmitido>(Error.Validation("SunatComprobanteEmitido.MontoExonerado", "Monto Exonerado must be greater than or equal to zero."));
+        }
+
+        if (montoInafecto < 0)
+        {
+            return Result.Failure<SunatComprobanteEmitido>(Error.Validation("SunatComprobanteEmitido.MontoInafecto", "Monto Inafecto must be greater than or equal to zero."));
         }
 
         if (montoTotalIgv < 0)

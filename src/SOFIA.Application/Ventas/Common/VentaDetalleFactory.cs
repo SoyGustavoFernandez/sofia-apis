@@ -10,7 +10,7 @@ namespace SOFIA.Application.Ventas.Common;
 
 public static class VentaDetalleFactory
 {
-    private sealed record ProductoVendible(Guid ProductoId, decimal? PrecioVentaBase, bool RequiereVerificacionReceta);
+    private sealed record ProductoVendible(Guid ProductoId, decimal? PrecioVentaBase, bool RequiereVerificacionReceta, AfectacionIgv AfectacionIgv);
 
     private sealed record PrecioLinea(decimal CantidadBase, decimal PrecioUnitarioBase, Guid? PresentacionId, decimal? CantidadEnPresentacion);
 
@@ -76,7 +76,7 @@ public static class VentaDetalleFactory
 
             var costoHistorico = await GetCostoVigenteAsync(context, productoResult.Value!.ProductoId, cancellationToken);
 
-            var detailResult = DetalleVenta.Create(detailDto.LoteId, precio.CantidadBase, precio.PrecioUnitarioBase, costoHistorico, detailDto.RecetaId, precio.PresentacionId, precio.CantidadEnPresentacion);
+            var detailResult = DetalleVenta.Create(detailDto.LoteId, precio.CantidadBase, precio.PrecioUnitarioBase, costoHistorico, detailDto.RecetaId, precio.PresentacionId, precio.CantidadEnPresentacion, productoResult.Value!.AfectacionIgv);
             if (!detailResult.IsSuccess)
             {
                 return Result.Failure<DetallesVentaConstruidos>(detailResult.Error);
@@ -194,7 +194,7 @@ public static class VentaDetalleFactory
 
         var producto = await context.Medicamentos
             .Where(m => m.Id == lote.ProductoId)
-            .Select(m => new { m.CondicionVenta, m.PrecioVentaBase })
+            .Select(m => new { m.CondicionVenta, m.PrecioVentaBase, m.AfectacionIgv })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (producto is null)
@@ -214,7 +214,7 @@ public static class VentaDetalleFactory
             _ = condicionesPorReceta[detailDto.RecetaId.Value].Add(producto.CondicionVenta);
         }
 
-        return Result.Success(new ProductoVendible(lote.ProductoId, producto.PrecioVentaBase, recetaResult.Value));
+        return Result.Success(new ProductoVendible(lote.ProductoId, producto.PrecioVentaBase, recetaResult.Value, producto.AfectacionIgv));
     }
 
     // Cantidad is in base units unless a sale presentation (e.g. "Caja x10") was picked; the backend, never the client, resolves conversion and price

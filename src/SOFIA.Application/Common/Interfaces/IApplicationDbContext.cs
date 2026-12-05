@@ -53,6 +53,8 @@ public interface IApplicationDbContext
     DbSet<MagistralConsumoInsumo> MagistralesConsumosInsumo { get; }
     DbSet<SunatSerieFiscal> SUNATSeriesFiscales { get; }
     DbSet<SunatComprobanteEmitido> SUNATComprobantesEmitidos { get; }
+    DbSet<SunatEnvio> SUNATEnvios { get; }
+    DbSet<SunatTenantConfig> SUNATConfiguraciones { get; }
     DbSet<AuditoriaEventoSeguridad> AuditoriasEventosSeguridad { get; }
     DbSet<SistemaOutboxEvento> SistemaOutboxEventos { get; }
     DbSet<RegistroPrivacidadPresidio> RegistrosPrivacidadPresidio { get; }
@@ -66,6 +68,9 @@ public interface IApplicationDbContext
     DbSet<VentaServicio> VentasServicios { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+
+    // Detaches every tracked entity, so a long running job can carry on after a failed save
+    void DescartarCambios();
 
     // Atomic "increment and return the new value" for SunatSerieFiscal.CorrelativoActual — a read-then-write from the Application layer would race under concurrent requests.
     Task<int> IncrementarCorrelativoSunatAsync(Guid serieId, CancellationToken cancellationToken);

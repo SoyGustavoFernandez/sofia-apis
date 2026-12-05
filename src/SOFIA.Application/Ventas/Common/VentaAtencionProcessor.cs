@@ -35,7 +35,7 @@ public static class VentaAtencionProcessor
             return Result.Failure<AtencionPreparada>(cita.Error);
         }
 
-        var linea = VentaServicio.Create(servicio.Id, cita.Value.Id, servicio.Precio);
+        var linea = VentaServicio.Create(servicio.Id, cita.Value.Id, servicio.Precio, servicio.AfectacionIgv);
         return linea.IsSuccess
             ? Result.Success(new AtencionPreparada(cita.Value, servicio, linea.Value, datos))
             : Result.Failure<AtencionPreparada>(linea.Error);

@@ -52,7 +52,7 @@ public class AnalizarRecetaQueryHandler(
         var terminoBusqueda = terminoOriginal;
         var encontradoEnDigemid = false;
         string? nombreDigemid = null;
-        var similarityScore = 1.0;
+        var similarityScore = 0.9;
 
         if (candidatosDigemid.Count != 0)
         {
@@ -60,7 +60,7 @@ public class AnalizarRecetaQueryHandler(
             nombreDigemid = mejor.NomProd;
             terminoBusqueda = $"{mejor.NomProd} {mejor.Concent}".Trim();
             encontradoEnDigemid = true;
-            similarityScore = 0.9;
+            similarityScore = 1.0;
         }
 
         var confianza = Math.Round((itemIA.NivelConfianza * 0.6) + (similarityScore * 0.4), 2);

@@ -541,12 +541,14 @@ public class CreateVentaCommandHandlerTests
         _ = _ventasList[0].MontoTotalBruto.Should().Be(25);
     }
 
-    [Fact]
-    public async Task Handle_ShouldReturnSinPrecio_WhenProductHasNoCatalogPrice()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.0)]
+    public async Task Handle_ShouldReturnSinPrecio_WhenProductHasNoUsableCatalogPrice(double? precio)
     {
         // Arrange
         var inventarioItem = InventarioSucursal.Create(_sucursalId, _loteId, 20).Value!;
-        SetupMocks(sesionesCaja: SesionAbierta(), inventario: [inventarioItem], precioCatalogo: null);
+        SetupMocks(sesionesCaja: SesionAbierta(), inventario: [inventarioItem], precioCatalogo: precio is null ? null : (decimal)precio.Value);
 
         var command = new CreateVentaCommand(_clienteId, _sesionId,
             [new CreateVentaDetailDto(_loteId, 2)],

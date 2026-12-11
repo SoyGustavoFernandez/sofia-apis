@@ -222,7 +222,7 @@ public static class VentaDetalleFactory
     {
         if (!detailDto.PresentacionVentaId.HasValue)
         {
-            return producto.PrecioVentaBase is null
+            return producto.PrecioVentaBase is null or <= 0
                 ? Result.Failure<PrecioLinea>(Error.Validation("Venta.SinPrecio", $"El producto del lote {detailDto.LoteId} no tiene precio de venta configurado."))
                 : Result.Success(new PrecioLinea(detailDto.Cantidad, producto.PrecioVentaBase.Value, null, null));
         }

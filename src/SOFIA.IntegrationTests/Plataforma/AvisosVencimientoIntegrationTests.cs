@@ -88,10 +88,10 @@ public class AvisosVencimientoIntegrationTests(SofiaWebAppFactory factory) : Bas
     }
 
     [Theory]
-    [InlineData(null, "clave-de-prueba", HttpStatusCode.Unauthorized)]
-    [InlineData("otra-clave", "clave-de-prueba", HttpStatusCode.Unauthorized)]
-    [InlineData("clave-de-prueba", "", HttpStatusCode.Unauthorized)]
-    [InlineData("clave-de-prueba", "clave-de-prueba", HttpStatusCode.OK)]
+    [InlineData(null, "clave-de-prueba-con-longitud-minima", HttpStatusCode.Unauthorized)]
+    [InlineData("otra-clave", "clave-de-prueba-con-longitud-minima", HttpStatusCode.Unauthorized)]
+    [InlineData("clave-de-prueba-con-longitud-minima", "", HttpStatusCode.Unauthorized)]
+    [InlineData("clave-de-prueba-con-longitud-minima", "clave-de-prueba-con-longitud-minima", HttpStatusCode.OK)]
     public async Task Endpoint_ShouldOnlyRunWithTheConfiguredKey(string? enviada, string configurada, HttpStatusCode esperado)
     {
         CurrentUser.Empresa = null;

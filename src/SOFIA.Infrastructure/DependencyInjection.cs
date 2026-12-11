@@ -186,6 +186,7 @@ public static class DependencyInjection
         _ = services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         _ = services.Configure<AppOptions>(configuration.GetSection(AppOptions.SectionName));
         _ = services.AddSingleton<IFrontendLinks, FrontendLinks>();
+        (configuration.GetSection(NotificationOptions.SectionName).Get<NotificationOptions>() ?? new NotificationOptions()).EnsureValid();
         _ = services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
         _ = services.AddSingleton<INuevaEmpresaNotifier, NuevaEmpresaNotifier>();
         _ = services.AddSingleton<IPlatformNotificationSettings, PlatformNotificationSettings>();

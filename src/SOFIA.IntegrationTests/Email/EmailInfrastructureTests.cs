@@ -35,7 +35,35 @@ public class EmailInfrastructureTests
 
     [Fact]
     public void EnsureValid_ShouldPass_ForACompleteSmtpConfiguration() =>
-        _ = Smtp().Invoking(o => o.EnsureValid(allowDisabled: false)).Should().NotThrow();
+        _ = Smtp(port: 465, useSsl: true).Invoking(o => o.EnsureValid(allowDisabled: false)).Should().NotThrow();
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("short-key", false)]
+    [InlineData("0123456789abcdef0123456789abcde", false)]
+    [InlineData("0123456789abcdef0123456789abcdef", true)]
+    public void NotificationOptions_EnsureValid_ShouldRequireALongTasksKeyOrNone(string key, bool valid)
+    {
+        var act = () => new NotificationOptions { TasksKey = key }.EnsureValid();
+
+        if (valid)
+        {
+            _ = act.Should().NotThrow();
+        }
+        else
+        {
+            _ = act.Should().Throw<InvalidOperationException>().WithMessage("*TasksKey*");
+        }
+    }
+
+    [Fact]
+    public void EnsureValid_ShouldRejectSmtpWithoutSsl_OnlyOutsideDevelopment()
+    {
+        var options = Smtp(useSsl: false);
+
+        _ = options.Invoking(o => o.EnsureValid(allowDisabled: true)).Should().NotThrow();
+        _ = options.Invoking(o => o.EnsureValid(allowDisabled: false)).Should().Throw<InvalidOperationException>().WithMessage("*UseSsl*");
+    }
 
     [Fact]
     public void EnsureValid_ShouldPass_ForACompleteAzureCommunicationConfiguration() =>

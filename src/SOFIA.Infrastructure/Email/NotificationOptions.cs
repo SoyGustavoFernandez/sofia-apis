@@ -9,4 +9,14 @@ public class NotificationOptions
 
     // Shared secret the daily scheduled task sends; empty keeps the task endpoint closed
     public string TasksKey { get; init; } = string.Empty;
+
+    public const int MinTasksKeyLength = 32;
+
+    public void EnsureValid()
+    {
+        if (!string.IsNullOrEmpty(TasksKey) && TasksKey.Length < MinTasksKeyLength)
+        {
+            throw new InvalidOperationException($"CRITICAL: Notifications:TasksKey must be at least {MinTasksKeyLength} characters or empty.");
+        }
+    }
 }

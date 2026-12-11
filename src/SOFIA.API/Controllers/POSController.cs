@@ -63,8 +63,8 @@ public class PosController(ISender sender) : ControllerBase
         {
             s.SucursalNombre,
             s.EmpleadoNombre,
-            s.FechaHoraApertura.ToString(request.DateFormat),
-            s.FechaHoraCierre?.ToString(request.DateFormat),
+            s.FechaHoraApertura.ToPeruString(request.DateFormat),
+            s.FechaHoraCierre.ToPeruString(request.DateFormat),
             s.MontoAperturaEfectivo,
             s.MontoCierreDeclarado,
             s.MontoCierreCalculado,

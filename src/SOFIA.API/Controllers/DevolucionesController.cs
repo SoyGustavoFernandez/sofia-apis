@@ -67,7 +67,7 @@ public class DevolucionesController(ISender sender) : ControllerBase
         {
             d.NumeroNotaCredito,
             d.CodigoVenta,
-            d.FechaDevolucion.ToString(request.DateFormat),
+            d.FechaDevolucion.ToPeruString(request.DateFormat),
             d.ClienteNombre,
             d.EmpleadoAutorizaNombre,
             d.SucursalNombre,

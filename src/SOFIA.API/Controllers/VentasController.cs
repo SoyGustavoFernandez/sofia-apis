@@ -137,7 +137,7 @@ public class VentasController(ISender sender) : ControllerBase
         var rows = result.Value.Items.Select(v => new object?[]
         {
             v.CodigoVenta,
-            v.FechaHora.ToString(request.DateFormat),
+            v.FechaHora.ToPeruString(request.DateFormat),
             v.ClienteNombre,
             v.EmpleadoNombre,
             v.Total,

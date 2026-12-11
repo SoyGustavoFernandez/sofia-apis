@@ -85,7 +85,7 @@ public class SeriesFiscalesController(ISender sender) : ControllerBase
             s.SucursalNombre,
             s.CorrelativoActual,
             request.EstadoLabels.GetValueOrDefault(s.EstadoSerie, s.EstadoSerie),
-            s.CreatedAt.ToString(request.DateFormat),
+            s.CreatedAt.ToPeruString(request.DateFormat),
         });
 
         var bytes = ExcelTemplateGenerator.GenerateReport(request.Headers, rows);

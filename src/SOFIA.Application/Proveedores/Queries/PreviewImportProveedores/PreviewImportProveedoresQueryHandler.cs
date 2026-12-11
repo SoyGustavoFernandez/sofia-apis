@@ -15,6 +15,14 @@ public class PreviewImportProveedoresQueryHandler(IApplicationDbContext context)
             .ToListAsync(cancellationToken);
         var existingSet = new HashSet<string>(existingTaxIds);
 
+        var existingRazones = new HashSet<string>(
+            await context.Proveedores.Select(p => p.RazonSocial.ToLower()).ToListAsync(cancellationToken));
+        var razonCounts = request.Rows
+            .Select(r => r.Values.GetValueOrDefault("RazonSocial")?.Trim())
+            .Where(r => !string.IsNullOrEmpty(r))
+            .GroupBy(r => r!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+
         var seenTaxIds = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in request.Rows)
         {
@@ -41,7 +49,11 @@ public class PreviewImportProveedoresQueryHandler(IApplicationDbContext context)
                 var esgStr = row.Values.GetValueOrDefault("CalificacionEsg");
                 var tasaStr = row.Values.GetValueOrDefault("TasaCumplimiento");
 
-                if (string.IsNullOrWhiteSpace(razon)) { errors.Add(new ValidationError("required", "razonSocial")); } else if (razon.Length > 200) { errors.Add(new ValidationError("max-length", "razonSocial", new() { ["max"] = 200 })); } if (string.IsNullOrWhiteSpace(taxId))
+                if (string.IsNullOrWhiteSpace(razon)) { errors.Add(new ValidationError("required", "razonSocial")); } else
+                {
+                    if (razon.Length > 200) { errors.Add(new ValidationError("max-length", "razonSocial", new() { ["max"] = 200 })); } if (existingRazones.Contains(razon.Trim().ToLower())) { errors.Add(new ValidationError("duplicate", "razonSocial", new() { ["value"] = razon })); } if (razonCounts.GetValueOrDefault(razon.Trim()) > 1) { errors.Add(new ValidationError("duplicate-in-file", "razonSocial", new() { ["value"] = razon })); } }
+
+                if (string.IsNullOrWhiteSpace(taxId))
                 {
                     errors.Add(new ValidationError("required", "taxId"));
                 }

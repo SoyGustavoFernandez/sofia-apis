@@ -15,6 +15,17 @@ public class PreviewImportLaboratoriosQueryHandler(IApplicationDbContext context
             .ToListAsync(cancellationToken);
         var existingSet = new HashSet<string>(existingNames);
 
+        var existingCodigos = new HashSet<string>(
+            await context.Laboratorios
+                .Where(l => l.CodigoIdentificador != null)
+                .Select(l => l.CodigoIdentificador!.ToLower())
+                .ToListAsync(cancellationToken));
+        var codigoCounts = request.Rows
+            .Select(r => r.Values.GetValueOrDefault("CodigoIdentificador")?.Trim())
+            .Where(c => !string.IsNullOrEmpty(c))
+            .GroupBy(c => c!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+
         var seenNames = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in request.Rows)
         {
@@ -46,7 +57,7 @@ public class PreviewImportLaboratoriosQueryHandler(IApplicationDbContext context
                 {
                     if (nombre.Length > 150) { errors.Add(new ValidationError("max-length", "nombreCompania", new() { ["max"] = 150 })); } if (existingSet.Contains(nombre.ToLower())) { errors.Add(new ValidationError("duplicate", "nombreCompania", new() { ["value"] = nombre })); } if (seenNames.TryGetValue(nombre, out var rowsWithSame) && rowsWithSame.Count > 1) { errors.Add(new ValidationError("duplicate-in-file", "nombreCompania", new() { ["value"] = nombre })); } }
 
-                if (!string.IsNullOrEmpty(codigo) && codigo.Length > 50) { errors.Add(new ValidationError("max-length", "codigoIdentificador", new() { ["max"] = 50 })); } return new PreviewRowResult { RowNumber = row.RowNumber, Data = row.Values, Errors = errors };
+                if (!string.IsNullOrEmpty(codigo) && codigo.Length > 50) { errors.Add(new ValidationError("max-length", "codigoIdentificador", new() { ["max"] = 50 })); } var codigoLimpio = codigo?.Trim(); if (!string.IsNullOrEmpty(codigoLimpio) && existingCodigos.Contains(codigoLimpio.ToLower())) { errors.Add(new ValidationError("duplicate", "codigoIdentificador", new() { ["value"] = codigoLimpio })); } if (!string.IsNullOrEmpty(codigoLimpio) && codigoCounts.GetValueOrDefault(codigoLimpio) > 1) { errors.Add(new ValidationError("duplicate-in-file", "codigoIdentificador", new() { ["value"] = codigoLimpio })); } return new PreviewRowResult { RowNumber = row.RowNumber, Data = row.Values, Errors = errors };
             })]
         };
     }

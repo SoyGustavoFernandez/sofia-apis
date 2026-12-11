@@ -47,8 +47,32 @@ public class PreviewImportDigemidQueryHandler(IApplicationDbContext context)
                 {
                     if (existingSet.Contains(cod.ToLower())) { errors.Add(new ValidationError("duplicate", "codProd", new() { ["value"] = cod })); } if (seenCodes.TryGetValue(cod, out var rowsWithSame) && rowsWithSame.Count > 1) { errors.Add(new ValidationError("duplicate-in-file", "codProd", new() { ["value"] = cod })); } }
 
-                if (string.IsNullOrWhiteSpace(nom)) { errors.Add(new ValidationError("required", "nomProd")); } if (string.IsNullOrWhiteSpace(estado)) { errors.Add(new ValidationError("required", "estado")); } return new PreviewRowResult { RowNumber = row.RowNumber, Data = row.Values, Errors = errors };
+                if (string.IsNullOrWhiteSpace(nom)) { errors.Add(new ValidationError("required", "nomProd")); } if (string.IsNullOrWhiteSpace(estado)) { errors.Add(new ValidationError("required", "estado")); } AddMaxLengthErrors(row, errors); return new PreviewRowResult { RowNumber = row.RowNumber, Data = row.Values, Errors = errors };
             })]
         };
+    }
+
+    // Same limits as the database columns, otherwise the whole file fails when saved
+    private static readonly (string Column, string Field, int Max)[] MaxLengths =
+    [
+        ("CodProd", "codProd", 20),
+        ("NomProd", "nomProd", 255),
+        ("Concent", "concent", 255),
+        ("FormaFarmaceutica", "formaFarmaceutica", 150),
+        ("Fraccion", "fraccion", 100),
+        ("RegistroSanitario", "registroSanitario", 50),
+        ("Titular", "titular", 255),
+    ];
+
+    private static void AddMaxLengthErrors(ExcelRow row, List<ValidationError> errors)
+    {
+        foreach (var (column, field, max) in MaxLengths)
+        {
+            var value = row.Values.GetValueOrDefault(column);
+            if (value is not null && value.Length > max)
+            {
+                errors.Add(new ValidationError("max-length", field, new() { ["max"] = max }));
+            }
+        }
     }
 }

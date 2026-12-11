@@ -22,6 +22,7 @@ public class DeleteUnidadMedidaCommandHandlerTests
         SetupMedicamentos();
         SetupJerarquias();
         SetupFormulaciones();
+        SetupPresentaciones();
         _handler = new DeleteUnidadMedidaCommandHandler(_dbContextMock.Object);
     }
 
@@ -37,6 +38,9 @@ public class DeleteUnidadMedidaCommandHandlerTests
 
     private void SetupFormulaciones(params FormulacionClinica[] formulaciones) =>
         _dbContextMock.Setup(c => c.FormulacionesClinicas).Returns(formulaciones.ToList().BuildMockDbSet().Object);
+
+    private void SetupPresentaciones(params PresentacionVenta[] presentaciones) =>
+        _dbContextMock.Setup(c => c.PresentacionesVenta).Returns(presentaciones.ToList().BuildMockDbSet().Object);
 
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenUnidadDoesNotExist()
@@ -89,6 +93,21 @@ public class DeleteUnidadMedidaCommandHandlerTests
         _ = result.IsFailure.Should().BeTrue();
         _ = result.Error.Code.Should().Be("UnidadMedida.InUse");
         _ = result.StatusCode.Should().Be(409);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenReferencedByPresentacionVenta()
+    {
+        var unidad = UnidadMedida.Create("CJ", "Caja").Value!;
+        SetupFind(unidad);
+        SetupPresentaciones(PresentacionVenta.Create(Guid.NewGuid(), unidad.Id, "Caja x 10", 10m, 25m).Value!);
+
+        var result = await _handler.Handle(new DeleteUnidadMedidaCommand(unidad.Id), CancellationToken.None);
+
+        _ = result.IsFailure.Should().BeTrue();
+        _ = result.Error.Code.Should().Be("UnidadMedida.InUse");
+        _ = result.StatusCode.Should().Be(409);
+        _unidadesMock.Verify(m => m.Remove(It.IsAny<UnidadMedida>()), Times.Never);
     }
 
     [Fact]

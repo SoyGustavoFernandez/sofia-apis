@@ -23,10 +23,12 @@ public class DeleteUnidadMedidaCommandHandler(IApplicationDbContext context) : I
             .AnyAsync(j => (j.UnidadMayorId == request.Id || j.UnidadMenorId == request.Id) && !j.IsDeleted, cancellationToken);
         var referenciadaPorFormulacion = await context.FormulacionesClinicas
             .AnyAsync(f => f.UnidadMedidaId == request.Id && !f.IsDeleted, cancellationToken);
-        if (referenciadaPorMedicamento || referenciadaPorJerarquia || referenciadaPorFormulacion)
+        var referenciadaPorPresentacion = await context.PresentacionesVenta
+            .AnyAsync(p => p.UnidadVentaId == request.Id && !p.IsDeleted, cancellationToken);
+        if (referenciadaPorMedicamento || referenciadaPorJerarquia || referenciadaPorFormulacion || referenciadaPorPresentacion)
         {
             return Result.Failure(
-                Error.Conflict("UnidadMedida.InUse", "Cannot delete a unit of measure referenced by medications, unit hierarchies or clinical formulations."),
+                Error.Conflict("UnidadMedida.InUse", "Cannot delete a unit of measure referenced by medications, unit hierarchies, clinical formulations or sales presentations."),
                 409);
         }
 

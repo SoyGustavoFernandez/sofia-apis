@@ -21,6 +21,13 @@ public class DeleteAseguradoraCommandHandler(IApplicationDbContext context) : IR
             return Result.Failure<Guid>(Error.NotFound("NotFound", "Record not found."));
         }
 
+        var conReclamos = await context.VentasReclamosSeguro
+            .AnyAsync(v => v.AseguradoraId == request.Id && !v.IsDeleted, cancellationToken);
+        if (conReclamos)
+        {
+            return Result.Failure<Guid>(Error.Conflict("Aseguradora.InUse", "Cannot delete an insurer referenced by insurance claims."), 409);
+        }
+
         _ = context.Aseguradoras.Remove(entity);
 
         _ = await context.SaveChangesAsync(cancellationToken);

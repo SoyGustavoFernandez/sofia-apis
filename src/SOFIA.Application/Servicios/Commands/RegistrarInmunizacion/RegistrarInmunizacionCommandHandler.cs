@@ -2,6 +2,7 @@ using SOFIA.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Inventarios.Common;
 using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.Servicios.Commands.RegistrarInmunizacion;
@@ -39,6 +40,11 @@ public class RegistrarInmunizacionCommandHandler(IApplicationDbContext dbContext
         if (lote.EstaVencido(ToInstante(request.FechaAdmnFisica)))
         {
             return Result.Failure<Guid>(Error.Validation("Inmunizacion.Lote.Vencido", $"Lot {lote.NumeroLoteMfr} was expired when the dose was administered."));
+        }
+
+        if (await CuarentenaLote.EstaRetenidoAsync(dbContext, lote.Id, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Validation("Inmunizacion.Lote.Cuarentena", $"Lot {lote.NumeroLoteMfr} is in quarantine and cannot be administered."));
         }
 
         if (request.VentaId is { } ventaId && !await dbContext.Ventas.AnyAsync(v => v.Id == ventaId, cancellationToken))

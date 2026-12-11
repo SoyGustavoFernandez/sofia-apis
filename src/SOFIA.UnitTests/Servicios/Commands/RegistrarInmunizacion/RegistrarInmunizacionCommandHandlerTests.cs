@@ -27,6 +27,7 @@ public class RegistrarInmunizacionCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.Medicamentos).Returns(new List<Medicamento> { _vacuna }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { _lote }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Ventas).Returns(new List<Venta>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(new List<DigemidInventarioCuarentena>().BuildMockDbSet().Object);
         var inmunizacionesDbSet = _inmunizaciones.BuildMockDbSet();
         _ = inmunizacionesDbSet.Setup(d => d.Add(It.IsAny<ServicioClinicoInmunizacion>())).Callback<ServicioClinicoInmunizacion>(_inmunizaciones.Add);
         _ = _dbContextMock.Setup(c => c.ServiciosClinicosInmunizacion).Returns(inmunizacionesDbSet.Object);
@@ -43,6 +44,35 @@ public class RegistrarInmunizacionCommandHandlerTests
 
     private void SetCaducidad(DateTimeOffset caducidad) =>
         typeof(LoteInventario).GetProperty(nameof(LoteInventario.FechaCaducidad))!.SetValue(_lote, caducidad);
+
+    private void SetCuarentena(string estado) =>
+        _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(new List<DigemidInventarioCuarentena>
+        {
+            DigemidInventarioCuarentena.Create(Guid.NewGuid(), _lote.Id, null, 1m, "Vencido", estado, Guid.NewGuid()).Value!,
+        }.BuildMockDbSet().Object);
+
+    [Fact]
+    public async Task Handle_ShouldReturnCuarentena_WhenTheLotIsRetained()
+    {
+        SetCuarentena(EstadoResolucionCuarentena.Retenido);
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        _ = result.IsFailure.Should().BeTrue();
+        _ = result.Error.Code.Should().Be("Inmunizacion.Lote.Cuarentena");
+        _ = _inmunizaciones.Should().BeEmpty();
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRegister_WhenTheQuarantineWasReleased()
+    {
+        SetCuarentena(EstadoResolucionCuarentena.Liberado);
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+    }
 
     [Theory]
     [InlineData(24)]

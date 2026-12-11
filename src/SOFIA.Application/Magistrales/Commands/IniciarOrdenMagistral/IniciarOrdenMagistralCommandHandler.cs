@@ -114,6 +114,11 @@ public class IniciarOrdenMagistralCommandHandler(IApplicationDbContext dbContext
             return insumo;
         }
 
+        if (await CuarentenaLote.EstaRetenidoAsync(dbContext, inventario.LoteId, cancellationToken))
+        {
+            return Result.Failure(Error.Validation("Magistral.Insumo.Cuarentena", $"Lot {inventario.LoteId} is in quarantine and cannot be used as an input."));
+        }
+
         var libre = await ReservasInventario.PermiteVentaAsync(dbContext, sucursalId, inventario.Lote!.ProductoId, dto.CantidadConsumida, ahora, cancellationToken, inventario.LoteId, inventario.CantidadFisica);
         return libre ? Result.Success() : Result.Failure(Error.Validation("Inventario.StockReservado", "Stock is reserved for another branch."));
     }

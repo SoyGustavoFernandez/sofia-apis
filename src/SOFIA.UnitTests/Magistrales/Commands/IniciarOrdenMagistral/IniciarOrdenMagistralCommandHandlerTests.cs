@@ -161,6 +161,39 @@ public class IniciarOrdenMagistralCommandHandlerTests
         _dbContextMock.Verify(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never, "the deduction of the first input must not be persisted");
     }
 
+    private void SetCuarentena(Guid loteId, string estado) =>
+        _ = _dbContextMock.Setup(db => db.DigemidInventarioCuarentena).Returns(new List<DigemidInventarioCuarentena>
+        {
+            DigemidInventarioCuarentena.Create(_sucursalId, loteId, null, 1m, "Vencido", estado, Guid.NewGuid()).Value!,
+        }.BuildMockDbSet().Object);
+
+    [Fact]
+    public async Task Handle_ShouldReturnCuarentena_WhenTheInputLotIsRetained()
+    {
+        var retenido = AddInventario(_sucursalId, 30m);
+        SetCuarentena(retenido.LoteId, EstadoResolucionCuarentena.Retenido);
+        var command = new IniciarOrdenMagistralCommand(null, _producto.Id, 10, [new(retenido.Id, 5)]);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        _ = result.IsFailure.Should().BeTrue();
+        _ = result.Error.Code.Should().Be("Magistral.Insumo.Cuarentena");
+        _ = _ordenes.Should().BeEmpty();
+        _dbContextMock.Verify(db => db.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateOrder_WhenTheQuarantineOfTheInputLotWasReleased()
+    {
+        var liberado = AddInventario(_sucursalId, 30m);
+        SetCuarentena(liberado.LoteId, EstadoResolucionCuarentena.Liberado);
+        var command = new IniciarOrdenMagistralCommand(null, _producto.Id, 10, [new(liberado.Id, 5)]);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+    }
+
     [Fact]
     public async Task Handle_ShouldReturnLoteVencido_WhenTheInputLotIsNotLoaded()
     {

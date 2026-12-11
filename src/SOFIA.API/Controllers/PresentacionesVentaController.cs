@@ -62,6 +62,7 @@ public class PresentacionesVentaController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(new GetPresentacionesVentaQuery
         {
+            ProductoId = request.ProductoId,
             ProductoNombre = request.ProductoNombre,
             Descripcion = request.Descripcion,
             PageSize = PaginationLimits.MaxPageSize,
@@ -92,4 +93,5 @@ public class PresentacionesVentaController(ISender sender) : ControllerBase
 public record PresentacionVentaExportRequest(
     [ExportHeaders] string[] Headers,
     string? ProductoNombre,
-    string? Descripcion);
+    string? Descripcion,
+    Guid? ProductoId = null);

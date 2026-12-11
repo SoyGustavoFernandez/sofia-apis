@@ -1,5 +1,4 @@
 using SOFIA.Application.Delivery.Commands.DeleteDespachoDelivery;
-using SOFIA.Application.Delivery.Commands.UpdateDespachoDelivery;
 using SOFIA.Application.Delivery.Queries.GetDespachoDeliveryById;
 using SOFIA.Application.Delivery.Commands.UpdateDeliveryEstado;
 using SOFIA.Application.Delivery.Commands.ProgramarDelivery;
@@ -41,16 +40,6 @@ public class DeliveryController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetDespachoDeliveryById(Guid id)
     {
         var result = await sender.Send(new GetDespachoDeliveryByIdQuery(id));
-        return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
-    }
-
-    [HttpPut("{id}")]
-    [HasPermission("Delivery", "Actualizar")]
-    public async Task<IActionResult> UpdateDespachoDelivery(Guid id, [FromBody] UpdateDespachoDeliveryCommand command)
-    {
-        command = command with { Id = id };
-
-        var result = await sender.Send(command);
         return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
     }
 

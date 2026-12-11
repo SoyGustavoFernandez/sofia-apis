@@ -1,8 +1,6 @@
 using SOFIA.Application.Servicios.Commands.DeleteInmunizacion;
-using SOFIA.Application.Servicios.Commands.UpdateInmunizacion;
 using SOFIA.Application.Servicios.Queries.GetInmunizacionById;
 using SOFIA.Application.Servicios.Commands.DeleteServicio;
-using SOFIA.Application.Servicios.Commands.UpdateServicio;
 using SOFIA.Application.Servicios.Queries.GetServicioById;
 using SOFIA.Application.Servicios.Commands.RegistrarInmunizacion;
 using SOFIA.Application.Servicios.Commands.AgendarServicio;
@@ -56,19 +54,6 @@ public class ServiciosController(ISender sender) : ControllerBase
         return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
     }
 
-    [HttpPut("servicio/{id}")]
-    [HasPermission("Servicios", "Actualizar")]
-    public async Task<IActionResult> UpdateServicio(Guid id, [FromBody] UpdateServicioCommand command)
-    {
-        if (id != command.Id)
-        {
-            return BadRequest("El ID de la ruta no coincide con el comando.");
-        }
-
-        var result = await sender.Send(command);
-        return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
-    }
-
     [HttpDelete("servicio/{id}")]
     [HasPermission("Servicios", "Eliminar")]
     public async Task<IActionResult> DeleteServicio(Guid id)
@@ -82,19 +67,6 @@ public class ServiciosController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetInmunizacionById(Guid id)
     {
         var result = await sender.Send(new GetInmunizacionByIdQuery(id));
-        return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
-    }
-
-    [HttpPut("inmunizacion/{id}")]
-    [HasPermission("Servicios", "Actualizar")]
-    public async Task<IActionResult> UpdateInmunizacion(Guid id, [FromBody] UpdateInmunizacionCommand command)
-    {
-        if (id != command.Id)
-        {
-            return BadRequest("El ID de la ruta no coincide con el comando.");
-        }
-
-        var result = await sender.Send(command);
         return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
     }
 

@@ -18,14 +18,10 @@ public class DeleteLoteInventarioHandler(IApplicationDbContext context)
             return Result.Failure(Error.NotFound("LoteInventario.NotFound", "The specified batch does not exist."), 404);
         }
 
-        var tieneStock = await context.LotesEnSucursal
-            .AnyAsync(i => i.LoteId == request.Id && !i.IsDeleted, cancellationToken);
-        var tieneVentas = await context.DetallesVenta
-            .AnyAsync(d => d.LoteId == request.Id && !d.IsDeleted, cancellationToken);
-        if (tieneStock || tieneVentas)
+        if (await EstaEnUsoAsync(request.Id, cancellationToken))
         {
             return Result.Failure(
-                Error.Conflict("LoteInventario.InUse", "Cannot delete a batch that has stock or sales registered."),
+                Error.Conflict("LoteInventario.InUse", "Cannot delete a batch referenced by stock, sales, transfers, quarantine, immunizations, compounding or service appointments."),
                 409);
         }
 
@@ -34,4 +30,14 @@ public class DeleteLoteInventarioHandler(IApplicationDbContext context)
 
         return Result.Success();
     }
+
+    private async Task<bool> EstaEnUsoAsync(Guid loteId, CancellationToken ct) =>
+        await context.LotesEnSucursal.AnyAsync(i => i.LoteId == loteId && !i.IsDeleted, ct)
+        || await context.DetallesVenta.AnyAsync(d => d.LoteId == loteId && !d.IsDeleted, ct)
+        || await context.DetallesTransferencia.AnyAsync(d => d.LoteId == loteId && !d.IsDeleted, ct)
+        || await context.DigemidInventarioCuarentena.AnyAsync(q => q.LoteId == loteId && !q.IsDeleted, ct)
+        || await context.ServiciosClinicosInmunizacion.AnyAsync(i => i.LoteId == loteId && !i.IsDeleted, ct)
+        || await context.MagistralesConsumosInsumo.AnyAsync(c => c.LoteMateriaPrimaId == loteId && !c.IsDeleted, ct)
+        || await context.MagistralesOrdenesProduccion.AnyAsync(o => o.LoteGeneradoId == loteId && !o.IsDeleted, ct)
+        || await context.CitasServicio.AnyAsync(c => c.LoteId == loteId && !c.IsDeleted, ct);
 }

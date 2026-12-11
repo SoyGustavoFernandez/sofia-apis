@@ -6,6 +6,7 @@ using SOFIA.Application.Security.Commands.Logout;
 using SOFIA.Application.Security.Commands.RefreshToken;
 using SOFIA.Application.Security.Commands.ResetPassword;
 using SOFIA.Application.Security.Queries.GetProfile;
+using SOFIA.Domain.Common;
 using System.Security.Claims;
 
 namespace SOFIA.API.Controllers;
@@ -106,7 +107,14 @@ public class AuthController(ISender sender) : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command)
     {
-        _ = await sender.Send(command);
+        var result = await sender.Send(command);
+
+        // Only a malformed email is reported: it says nothing about accounts, and every other outcome stays a 200
+        if (result.IsFailure && result.Error.Type == ErrorType.Validation)
+        {
+            return result.ToProblemResult();
+        }
+
         return Ok(new { Message = "If the account exists, a recovery link will be sent to the registered contact." });
     }
 

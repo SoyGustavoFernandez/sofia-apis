@@ -5,6 +5,7 @@ using Moq;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Inventarios.Commands.RegisterInventario;
 using SOFIA.Domain.Entities;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.UnitTests.Inventarios.Commands.RegisterInventario;
 
@@ -15,8 +16,11 @@ public class RegisterInventarioCommandHandlerTests
     private readonly Sucursal _sucursal = Sucursal.Create("Central", "Av. Lima 123", "LIC-001").Value!;
     private readonly LoteInventario _lote = LoteInventario.Create(Guid.NewGuid(), "LOT-001", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
 
+    private readonly List<DigemidInventarioCuarentena> _cuarentenas = [];
+
     private RegisterInventarioHandler CreateHandler()
     {
+        _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(_cuarentenas.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Sucursales).Returns(new List<Sucursal> { _sucursal }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { _lote }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(new List<InventarioSucursal>().BuildMockDbSet().Object);
@@ -72,5 +76,60 @@ public class RegisterInventarioCommandHandlerTests
         _ = result.Error.Code.Should().Be("Sucursal.NotFound");
         _ = result.StatusCode.Should().Be(404);
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private void ExpireLote() =>
+        typeof(LoteInventario).GetProperty(nameof(LoteInventario.FechaCaducidad))!.SetValue(_lote, DateTimeOffset.UtcNow.AddDays(-5));
+
+    private void AddCuarentena(string estado) =>
+        _cuarentenas.Add(DigemidInventarioCuarentena.Create(_sucursal.Id, _lote.Id, null, 1, "Vencido", estado, Guid.NewGuid()).Value!);
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenLoteIsExpired()
+    {
+        ExpireLote();
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(new RegisterInventarioCommand(_sucursal.Id, _lote.Id, 5), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Inventario.Lote.Vencido");
+        _ = result.StatusCode.Should().Be(400);
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnValidation_WhenLoteIsRetainedInQuarantine()
+    {
+        AddCuarentena(EstadoResolucionCuarentena.Retenido);
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(new RegisterInventarioCommand(_sucursal.Id, _lote.Id, 5), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Inventario.Lote.Cuarentena");
+        _ = result.StatusCode.Should().Be(400);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateStockRow_WhenQuarantineWasReleased()
+    {
+        AddCuarentena(EstadoResolucionCuarentena.Liberado);
+        var handler = CreateHandler();
+        _ = _dbContextMock.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        var result = await handler.Handle(new RegisterInventarioCommand(_sucursal.Id, _lote.Id, 5), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowDirectAdjustment_WhenLoteIsExpired()
+    {
+        ExpireLote();
+        var handler = CreateHandler();
+        _ = _dbContextMock.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        var result = await handler.Handle(new RegisterInventarioCommand(_sucursal.Id, _lote.Id, 0, true), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
     }
 }

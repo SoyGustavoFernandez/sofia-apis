@@ -5,6 +5,7 @@ using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Application.Inventarios.Commands.RegisterInventario;
 
@@ -28,10 +29,26 @@ public class RegisterInventarioHandler(IApplicationDbContext context, ISucursalA
         }
 
         // 2. Verify Lote existence
-        var loteExists = await context.LotesInventario.AnyAsync(l => l.Id == request.LoteId, cancellationToken);
-        if (!loteExists)
+        var lote = await context.LotesInventario.FirstOrDefaultAsync(l => l.Id == request.LoteId, cancellationToken);
+        if (lote is null)
         {
             return Result.Failure<Guid>(Error.NotFound("LoteInventario.NotFound", "The specified batch does not exist."), 404);
+        }
+
+        // Direct adjustments are exempt so that expired or retained stock can still be written off
+        if (!request.EsAjusteDirecto)
+        {
+            if (lote.EstaVencido(DateTimeOffset.UtcNow))
+            {
+                return Result.Failure<Guid>(Error.Validation("Inventario.Lote.Vencido", $"Lot {lote.NumeroLoteMfr} is expired and stock cannot be added to it."), 400);
+            }
+
+            var enCuarentena = await context.DigemidInventarioCuarentena
+                .AnyAsync(q => q.LoteId == request.LoteId && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
+            if (enCuarentena)
+            {
+                return Result.Failure<Guid>(Error.Validation("Inventario.Lote.Cuarentena", $"Lot {lote.NumeroLoteMfr} is in quarantine and stock cannot be added to it."), 400);
+            }
         }
 
         // 3. Check if already exists in this branch

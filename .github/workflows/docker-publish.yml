@@ -19,6 +19,7 @@ jobs:
 
   publish:
     name: Build and push ${{ matrix.image }}
+    needs: security
     runs-on: ubuntu-latest
     permissions:
       contents: read

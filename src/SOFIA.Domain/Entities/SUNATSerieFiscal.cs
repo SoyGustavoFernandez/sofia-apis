@@ -41,7 +41,8 @@ public sealed partial class SunatSerieFiscal : BaseEntity
             TipoComprobante.Boleta => prefijo[0] == 'B',
             TipoComprobante.Factura => prefijo[0] == 'F',
             TipoComprobante.NotaCredito => prefijo[0] is 'B' or 'F',
-            TipoComprobante.Ticket or TipoComprobante.NotaDebito or TipoComprobante.Proforma => true,
+            TipoComprobante.Proforma => true,
+            TipoComprobante.Ticket or TipoComprobante.NotaDebito => false,
             _ => false
         };
     }

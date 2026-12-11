@@ -34,16 +34,7 @@ public class EmailOptions
 
         if (Provider.Equals(ProviderSmtp, StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(Smtp.Host) || Smtp.Port is <= 0 or > 65535)
-            {
-                throw new InvalidOperationException("CRITICAL: Email:Smtp:Host and a valid Email:Smtp:Port are required for the Smtp provider.");
-            }
-
-            if (string.IsNullOrEmpty(Smtp.UserName) != string.IsNullOrEmpty(Smtp.Password))
-            {
-                throw new InvalidOperationException("CRITICAL: Email:Smtp:UserName and Email:Smtp:Password must be set together.");
-            }
-
+            EnsureValidSmtp(allowDisabled);
             return;
         }
 
@@ -58,6 +49,24 @@ public class EmailOptions
         }
 
         throw new InvalidOperationException($"CRITICAL: Unknown Email:Provider '{Provider}'. Use 'Smtp', 'AzureCommunication' or 'None'.");
+    }
+
+    private void EnsureValidSmtp(bool allowInsecure)
+    {
+        if (string.IsNullOrWhiteSpace(Smtp.Host) || Smtp.Port is <= 0 or > 65535)
+        {
+            throw new InvalidOperationException("CRITICAL: Email:Smtp:Host and a valid Email:Smtp:Port are required for the Smtp provider.");
+        }
+
+        if (string.IsNullOrEmpty(Smtp.UserName) != string.IsNullOrEmpty(Smtp.Password))
+        {
+            throw new InvalidOperationException("CRITICAL: Email:Smtp:UserName and Email:Smtp:Password must be set together.");
+        }
+
+        if (!Smtp.UseSsl && !allowInsecure)
+        {
+            throw new InvalidOperationException("CRITICAL: Email:Smtp:UseSsl must be true outside Development and Testing; recovery links and credentials would travel unencrypted.");
+        }
     }
 }
 

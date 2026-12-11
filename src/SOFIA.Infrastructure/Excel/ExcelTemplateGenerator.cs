@@ -46,6 +46,12 @@ public static class ExcelTemplateGenerator
                     _ => XLCellValue.FromObject(dataRow[col]!.ToString()!)
                 };
 
+                // Forces a quote prefix so text starting with a formula character is never treated as a formula
+                if (cell.DataType == XLDataType.Text && StartsWithFormulaCharacter(cell.GetString()))
+                {
+                    cell.Style.IncludeQuotePrefix = true;
+                }
+
                 if (rowIndex % 2 == 0)
                 {
                     cell.Style.Fill.BackgroundColor = AltRowBackground;
@@ -60,6 +66,9 @@ public static class ExcelTemplateGenerator
         workbook.SaveAs(stream);
         return stream.ToArray();
     }
+
+    private static bool StartsWithFormulaCharacter(string text) =>
+        text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r';
 
     private static void ApplyHeader(IXLWorksheet ws, string[] headers)
     {

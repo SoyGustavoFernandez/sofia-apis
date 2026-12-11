@@ -24,7 +24,8 @@ builder.Host.UseSerilog((ctx, cfg) => cfg
         path: "logs/sofia-.log",
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 30,
-        fileSizeLimitBytes: 50 * 1024 * 1024));
+        fileSizeLimitBytes: 50 * 1024 * 1024,
+        rollOnFileSizeLimit: true));
 
 // --- HSTS ---
 _ = builder.Services.AddHsts(options =>

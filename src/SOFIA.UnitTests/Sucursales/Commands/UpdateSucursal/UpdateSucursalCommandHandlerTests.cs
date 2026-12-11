@@ -82,4 +82,32 @@ public class UpdateSucursalCommandHandlerTests
 
         _ = result.IsSuccess.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflictAndNotChange_WhenNewCodigoEstablecimientoBelongsToAnotherBranch()
+    {
+        var otra = Sucursal.Create("Sede", "Av. Uno 123", "K-002").Value!;
+        _ = otra.ConfigurarFacturacion("0002", null);
+        _existentes.Add(otra);
+
+        var result = await _handler.Handle(new UpdateSucursalCommand { Id = _entity.Id, Nombre = "Sede", DireccionFisica = "Av. Uno 123", NumeroLicencia = "K-001", CodigoEstablecimiento = "0002" }, CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Sucursal.CodigoEstablecimiento.Duplicado");
+        _ = result.StatusCode.Should().Be(409);
+        _ = _entity.CodigoEstablecimiento.Should().BeNull();
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSave_WhenKeepingACodigoEstablecimientoAlsoUsedByAnotherBranch()
+    {
+        _ = _entity.ConfigurarFacturacion("0003", null);
+        var otra = Sucursal.Create("Sede", "Av. Uno 123", "K-002").Value!;
+        _ = otra.ConfigurarFacturacion("0003", null);
+        _existentes.Add(otra);
+
+        var result = await _handler.Handle(new UpdateSucursalCommand { Id = _entity.Id, Nombre = "Sede", DireccionFisica = "Av. Uno 123", NumeroLicencia = "K-001", CodigoEstablecimiento = "0003" }, CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+    }
 }

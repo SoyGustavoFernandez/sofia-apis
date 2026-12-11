@@ -42,6 +42,12 @@ public class CreateSucursalCommandHandler(IApplicationDbContext context, ICurren
             return Result.Failure<Guid>(Error.Conflict("Sucursal.NumeroLicencia.Duplicado", "Another branch already uses this license number."), 409);
         }
 
+        // Tenant-filtered: the establishment code identifies the branch in SUNAT, so a company cannot repeat it
+        if (request.CodigoEstablecimiento is { Length: > 0 } codigo
+            && await context.Sucursales.AnyAsync(s => s.CodigoEstablecimiento == codigo && !s.IsDeleted, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Conflict("Sucursal.CodigoEstablecimiento.Duplicado", "Another branch already uses this establishment code."), 409);
+        }
         // Tenant-filtered lookup: an employee of another company must not be stored as manager
         if (request.GerenteId is { } gerenteId && !await context.Empleados.AnyAsync(e => e.Id == gerenteId, cancellationToken))
         {

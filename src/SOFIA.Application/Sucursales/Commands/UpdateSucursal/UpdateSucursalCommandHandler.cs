@@ -25,6 +25,12 @@ public class UpdateSucursalCommandHandler(IApplicationDbContext context) : IRequ
             return Result.Failure(Error.Conflict("Sucursal.NumeroLicencia.Duplicado", "Another branch already uses this license number."), 409);
         }
 
+        // Only a changed code is checked, so a branch saved with an old repeated code can still be edited
+        if (request.CodigoEstablecimiento is { Length: > 0 } codigo && codigo != entity.CodigoEstablecimiento
+            && await context.Sucursales.AnyAsync(s => s.Id != entity.Id && s.CodigoEstablecimiento == codigo && !s.IsDeleted, cancellationToken))
+        {
+            return Result.Failure(Error.Conflict("Sucursal.CodigoEstablecimiento.Duplicado", "Another branch already uses this establishment code."), 409);
+        }
         // Tenant-filtered lookup: an employee of another company must not be stored as manager
         if (request.GerenteId is { } gerenteId && entity.Gerente_ID != gerenteId
             && !await context.Empleados.AnyAsync(e => e.Id == gerenteId, cancellationToken))

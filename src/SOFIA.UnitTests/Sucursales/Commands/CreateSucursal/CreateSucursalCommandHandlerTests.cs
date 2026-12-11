@@ -76,4 +76,31 @@ public class CreateSucursalCommandHandlerTests
         _ = result.IsSuccess.Should().BeTrue();
         _setMock.Verify(m => m.Add(It.IsAny<Sucursal>()), Times.Once);
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflictAndNotSave_WhenCodigoEstablecimientoIsTaken()
+    {
+        var existente = Sucursal.Create("Sede", "Av. Uno 123", "K-001").Value!;
+        _ = existente.ConfigurarFacturacion("0001", null);
+        _existentes.Add(existente);
+
+        var result = await _handler.Handle(new CreateSucursalCommand { Nombre = "Otra", DireccionFisica = "Av. Dos 456", NumeroLicencia = "K-002", CodigoEstablecimiento = "0001" }, CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Sucursal.CodigoEstablecimiento.Duplicado");
+        _ = result.StatusCode.Should().Be(409);
+        _setMock.Verify(m => m.Add(It.IsAny<Sucursal>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreate_WhenCodigoEstablecimientoOnlyBelongsToADeletedBranch()
+    {
+        var eliminada = Sucursal.Create("Sede", "Av. Uno 123", "K-001").Value!;
+        _ = eliminada.ConfigurarFacturacion("0001", null);
+        eliminada.IsDeleted = true;
+        _existentes.Add(eliminada);
+
+        var result = await _handler.Handle(new CreateSucursalCommand { Nombre = "Otra", DireccionFisica = "Av. Dos 456", NumeroLicencia = "K-002", CodigoEstablecimiento = "0001" }, CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+    }
 }

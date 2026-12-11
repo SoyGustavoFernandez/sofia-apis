@@ -90,11 +90,6 @@ public sealed class PosSesionCaja : BaseEntity
             return Result.Failure(Error.Validation("PosSesionCaja.MontoAperturaEfectivo", "Monto de Apertura must be greater than or equal to 0."));
         }
 
-        if (montoCierreCalculado.HasValue && montoCierreCalculado.Value < 0.0m)
-        {
-            return Result.Failure(Error.Validation("PosSesionCaja.MontoCierreCalculado", "Monto de Cierre Calculado cannot be negative."));
-        }
-
         if (montoCierreDeclarado.HasValue && montoCierreDeclarado.Value < 0.0m)
         {
             return Result.Failure(Error.Validation("PosSesionCaja.MontoCierreDeclarado", "Monto de Cierre Declarado cannot be negative."));
@@ -135,11 +130,7 @@ public sealed class PosSesionCaja : BaseEntity
             return Result.Failure(Error.Validation("PosSesionCaja.MontoCierreDeclarado", "Declared closing cash cannot be negative."));
         }
 
-        if (montoCalculado < 0.0m)
-        {
-            return Result.Failure(Error.Validation("PosSesionCaja.MontoCierreCalculado", "Calculated closing cash cannot be negative."));
-        }
-
+        // The expected cash may be negative when more cash left the drawer than entered it; the difference then shows as a surplus
         FechaHoraCierre = fechaHoraCierre;
         MontoCierreDeclarado = montoDeclarado;
         MontoCierreCalculado = montoCalculado;

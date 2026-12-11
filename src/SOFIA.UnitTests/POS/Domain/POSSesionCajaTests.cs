@@ -132,13 +132,15 @@ public class PosSesionCajaTests
     }
 
     [Fact]
-    public void Cerrar_ShouldFail_WhenMontoCalculadoIsNegative()
+    public void Cerrar_ShouldClose_WhenMontoCalculadoIsNegative()
     {
         var sesion = CreateAbierta();
 
-        var result = sesion.Cerrar(Apertura.AddHours(8), montoDeclarado: 800m, montoCalculado: -1m);
+        var result = sesion.Cerrar(Apertura.AddHours(8), montoDeclarado: 0m, montoCalculado: -1m);
 
-        _ = result.IsFailure.Should().BeTrue();
-        _ = result.Error.Code.Should().Be("PosSesionCaja.MontoCierreCalculado");
+        _ = result.IsSuccess.Should().BeTrue();
+        _ = sesion.MontoCierreCalculado.Should().Be(-1m);
+        _ = sesion.DiferenciaArqueo.Should().Be(1m);
+        _ = sesion.EstadoSesion.Should().Be(EstadoSesion.Cerrada);
     }
 }

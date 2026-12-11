@@ -86,6 +86,27 @@ public class AnularVentaCajaIntegrationTests : BaseIntegrationTest
     }
 
     [Fact]
+    public async Task CerrarCaja_ShouldCloseWithANegativeExpectedCash_WhenMoreCashLeftTheDrawerThanEntered()
+    {
+        var (sucursalId, cajeroId, adminId, loteId) = await SeedSucursalAsync();
+        var sesionCajero = await _seeder.SeedSesionAbiertaAsync(sucursalId, cajeroId);
+        var venta = await _seeder.SeedVentaCobradaAsync(sucursalId, cajeroId, loteId, 1m, [(MetodoPago.Efectivo, 20m)], sesionCajero.Id); // 20 in, 10 change out
+        CurrentUser.Sucursal = sucursalId;
+        CurrentUser.Empleado = cajeroId;
+        _ = (await Sender.Send(new CerrarCajaCommand(sesionCajero.Id, 110m))).IsSuccess.Should().BeTrue();
+        CurrentUser.Empleado = adminId;
+        var sesionAdmin = await _seeder.SeedSesionAbiertaAsync(sucursalId, adminId, 0m);
+        _ = (await Sender.Send(new AnularVentaCommand(venta.Id, "Error de cobro"))).IsSuccess.Should().BeTrue();
+        _ = (await EsperadoAsync(sesionAdmin)).Should().Be(-10m);
+
+        var result = await Sender.Send(new CerrarCajaCommand(sesionAdmin.Id, 0m));
+
+        _ = result.IsSuccess.Should().BeTrue();
+        var cerrada = await DbContext.POSSesionesCaja.AsNoTracking().SingleAsync(s => s.Id == sesionAdmin.Id);
+        _ = cerrada.MontoCierreCalculado.Should().Be(-10m);
+        _ = cerrada.DiferenciaArqueo.Should().Be(10m);
+    }
+    [Fact]
     public async Task AnularVenta_ShouldLeaveTheDrawerAsBeforeTheSale_WhenVoidedFromTheSessionThatCollectedIt()
     {
         var (sucursalId, cajeroId, _, loteId) = await SeedSucursalAsync();

@@ -91,6 +91,6 @@ public class PosSesionCajaConfiguration : IEntityTypeConfiguration<PosSesionCaja
 
         // Soft delete query filter
 
-        _ = builder.ToTable(t => t.HasCheckConstraint("CHK_POS_Sesiones_Caja_Montos", "[Monto_Apertura_Efectivo] >= 0 AND [Monto_Cierre_Calculado] >= 0 AND [Monto_Cierre_Declarado] >= 0"));
+        _ = builder.ToTable(t => t.HasCheckConstraint("CHK_POS_Sesiones_Caja_Montos", "[Monto_Apertura_Efectivo] >= 0 AND [Monto_Cierre_Declarado] >= 0"));
     }
 }

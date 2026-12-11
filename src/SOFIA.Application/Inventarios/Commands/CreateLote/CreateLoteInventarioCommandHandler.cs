@@ -25,7 +25,7 @@ public class CreateLoteInventarioHandler(IApplicationDbContext context)
 
         if (batchExists)
         {
-            return Result.Failure<Guid>(Error.Validation("LoteInventario.Duplicate", $"A batch with number '{request.NumeroLoteMfr}' already exists for this product."));
+            return Result.Failure<Guid>(Error.Conflict("LoteInventario.Duplicate", $"A batch with number '{request.NumeroLoteMfr}' already exists for this product."), 409);
         }
 
         var result = LoteInventario.Create(

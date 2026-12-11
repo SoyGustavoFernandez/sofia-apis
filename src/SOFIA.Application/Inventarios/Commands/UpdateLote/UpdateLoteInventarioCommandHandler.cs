@@ -27,7 +27,7 @@ public class UpdateLoteInventarioHandler(IApplicationDbContext context)
 
         if (batchExists)
         {
-            return Result.Failure(Error.Validation("LoteInventario.Duplicate", $"A batch with number '{request.NumeroLoteMfr}' already exists for this product."));
+            return Result.Failure(Error.Conflict("LoteInventario.Duplicate", $"A batch with number '{request.NumeroLoteMfr}' already exists for this product."), 409);
         }
 
         var result = entity.Update(

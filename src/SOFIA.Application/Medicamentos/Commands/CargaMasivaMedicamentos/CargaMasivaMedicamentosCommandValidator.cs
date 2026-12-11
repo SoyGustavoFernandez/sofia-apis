@@ -16,6 +16,7 @@ public class CargaMasivaMedicamentosCommandValidator : AbstractValidator<CargaMa
             _ = row.RuleFor(r => r.Laboratorio).NotEmpty().MaximumLength(150);
             _ = row.RuleFor(r => r.UnidadBase).NotEmpty().MaximumLength(50);
             _ = row.RuleFor(r => r.CondicionVenta).NotEmpty().MaximumLength(50);
+            _ = row.RuleFor(r => r.PrecioVentaBase).MaximumLength(30);
         });
     }
 }

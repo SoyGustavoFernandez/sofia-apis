@@ -30,7 +30,8 @@ public class CargaMasivaMedicamentosCommandHandlerTests
         string nombre = "Paracetamol",
         string? lab = "Bayer S.A.",
         string? unidad = "Tableta",
-        string condicion = "Venta Libre (OTC)") => new(codigo, nombre, lab!, unidad!, condicion);
+        string condicion = "Venta Libre (OTC)",
+        string? precio = null) => new(codigo, nombre, lab!, unidad!, condicion, precio);
 
     [Fact]
     public async Task Handle_ShouldSaveAllValidRows()
@@ -43,6 +44,43 @@ public class CargaMasivaMedicamentosCommandHandlerTests
         _ = result.Value.Should().Be(2);
         _medicamentosMock.Verify(m => m.Add(It.IsAny<Medicamento>()), Times.Exactly(2));
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("12.5", 12.5)]
+    [InlineData("12,5", 12.5)]
+    public async Task Handle_ShouldSaveBasePrice_WhenProvided(string precio, double esperado)
+    {
+        var command = new CargaMasivaMedicamentosCommand([Row(precio: precio)]);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        _ = result.Value.Should().Be(1);
+        _medicamentosMock.Verify(m => m.Add(It.Is<Medicamento>(x => x.PrecioVentaBase == (decimal)esperado)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldLeaveBasePriceNull_WhenEmpty()
+    {
+        var command = new CargaMasivaMedicamentosCommand([Row(precio: " ")]);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        _ = result.Value.Should().Be(1);
+        _medicamentosMock.Verify(m => m.Add(It.Is<Medicamento>(x => x.PrecioVentaBase == null)), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("-1")]
+    public async Task Handle_ShouldSkipRow_WhenPriceIsInvalidOrNegative(string precio)
+    {
+        var command = new CargaMasivaMedicamentosCommand([Row(precio: precio)]);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        _ = result.Value.Should().Be(0);
+        _medicamentosMock.Verify(m => m.Add(It.IsAny<Medicamento>()), Times.Never);
     }
 
     [Fact]

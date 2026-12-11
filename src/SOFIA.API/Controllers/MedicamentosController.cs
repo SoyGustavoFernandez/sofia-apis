@@ -18,7 +18,7 @@ namespace SOFIA.API.Controllers;
 public class MedicamentosController(ISender sender, IExcelReaderService excelReader) : ControllerBase
 {
     private static readonly string[] ImportColumns =
-        ["CodigoNacional", "NombreComercial", "Laboratorio", "UnidadBase", "CondicionVenta"];
+        ["CodigoNacional", "NombreComercial", "Laboratorio", "UnidadBase", "CondicionVenta", "PrecioVentaBase"];
 
     [HasPermission("Medicamentos", "Leer")]
     [HttpGet("condiciones-venta")]

@@ -46,12 +46,20 @@ public class CargaMasivaMedicamentosCommandHandler(IApplicationDbContext context
                 continue;
             }
 
+            // An unreadable or negative price skips the row; the preview already reported it
+            var precioStatus = ImportPrice.TryParse(row.PrecioVentaBase, out var precioVentaBase);
+            if (precioStatus is ImportPriceStatus.Invalid or ImportPriceStatus.Negative)
+            {
+                continue;
+            }
+
             var result = Medicamento.Create(
                 row.CodigoNacional,
                 row.NombreComercial,
                 laboratorioId,
                 unidadBaseId,
-                (Domain.Enums.CondicionVenta)condicionIndex);
+                (Domain.Enums.CondicionVenta)condicionIndex,
+                precioVentaBase);
 
             if (result.IsSuccess && tomados.Add(result.Value.CodigoNacional))
             {

@@ -7,6 +7,7 @@ public record MedicamentoImportRow(
     string NombreComercial,
     string Laboratorio,
     string UnidadBase,
-    string CondicionVenta);
+    string CondicionVenta,
+    string? PrecioVentaBase = null);
 
 public record CargaMasivaMedicamentosCommand(List<MedicamentoImportRow> Rows) : ICommand<int>;

@@ -29,7 +29,8 @@ public class PreviewImportMedicamentosQueryHandlerTests
         string? nombre = "Paracetamol",
         string? lab = "Bayer S.A.",
         string? unidad = "Tableta",
-        string? condicion = "Venta Libre (OTC)") =>
+        string? condicion = "Venta Libre (OTC)",
+        string? precio = null) =>
         new(number, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
             ["codigoNacional"] = codigo,
@@ -37,12 +38,41 @@ public class PreviewImportMedicamentosQueryHandlerTests
             ["laboratorio"] = lab,
             ["unidadBase"] = unidad,
             ["condicionVenta"] = condicion,
+            ["precioVentaBase"] = precio,
         });
 
     private async Task<PreviewRowResult> Preview(ExcelRow row)
     {
         var result = await _handler.Handle(new PreviewImportMedicamentosQuery([row]), CancellationToken.None);
         return result.Rows.Single();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("12.5")]
+    [InlineData("12,5")]
+    public async Task Handle_ShouldAcceptEmptyOrNumericPrice(string? precio)
+    {
+        var row = await Preview(Row(precio: precio));
+
+        _ = row.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldFlagInvalidDecimal_WhenPriceIsNotANumber()
+    {
+        var row = await Preview(Row(precio: "abc"));
+
+        _ = row.Errors.Should().Contain(e => e.Code == "invalid-decimal" && e.Field == "precioVentaBase");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldFlagMinValue_WhenPriceIsNegative()
+    {
+        var row = await Preview(Row(precio: "-3"));
+
+        _ = row.Errors.Should().Contain(e => e.Code == "min-value" && e.Field == "precioVentaBase");
     }
 
     [Fact]

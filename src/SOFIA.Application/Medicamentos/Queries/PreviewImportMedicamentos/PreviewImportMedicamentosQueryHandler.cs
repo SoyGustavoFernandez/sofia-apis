@@ -63,6 +63,7 @@ public class PreviewImportMedicamentosQueryHandler(IApplicationDbContext context
         ValidateReference(row.Values.GetValueOrDefault("Laboratorio"), "laboratorio", ctx.Laboratorios, errors);
         ValidateReference(row.Values.GetValueOrDefault("UnidadBase"), "unidadBase", ctx.Unidades, errors);
         ValidateCondicionVenta(row.Values.GetValueOrDefault("CondicionVenta"), ctx, errors);
+        ValidatePrecioVentaBase(row.Values.GetValueOrDefault("PrecioVentaBase"), errors);
         return errors;
     }
 
@@ -127,6 +128,25 @@ public class PreviewImportMedicamentosQueryHandler(IApplicationDbContext context
         else if (!ctx.Condiciones.Contains(value.ToLower()))
         {
             errors.Add(new ValidationError("invalid-option", "condicionVenta", new() { ["value"] = value }));
+        }
+    }
+
+    private static void ValidatePrecioVentaBase(string? value, List<ValidationError> errors)
+    {
+        switch (ImportPrice.TryParse(value, out _))
+        {
+            case ImportPriceStatus.Invalid:
+                errors.Add(new ValidationError("invalid-decimal", "precioVentaBase"));
+                break;
+            case ImportPriceStatus.Negative:
+                errors.Add(new ValidationError("min-value", "precioVentaBase", new() { ["min"] = 0 }));
+                break;
+            case ImportPriceStatus.Empty:
+                break;
+            case ImportPriceStatus.Valid:
+                break;
+            default:
+                break;
         }
     }
 

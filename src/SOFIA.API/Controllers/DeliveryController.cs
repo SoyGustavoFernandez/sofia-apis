@@ -49,10 +49,6 @@ public class DeliveryController(ISender sender) : ControllerBase
     public async Task<IActionResult> UpdateDespachoDelivery(Guid id, [FromBody] UpdateDespachoDeliveryCommand command)
     {
         command = command with { Id = id };
-        if (id != command.Id)
-        {
-            return BadRequest("El ID de la ruta no coincide con el comando.");
-        }
 
         var result = await sender.Send(command);
         return !result.IsSuccess ? result.ToProblemResult() : Ok(result);

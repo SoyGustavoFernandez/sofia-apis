@@ -46,10 +46,6 @@ public class LaboratoriosController(ISender sender, IExcelReaderService excelRea
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateLaboratorioCommand command)
     {
         command = command with { Id = id };
-        if (id != command.Id)
-        {
-            return BadRequest("ID mismatch.");
-        }
 
         var result = await sender.Send(command);
         return result.ToActionResult();

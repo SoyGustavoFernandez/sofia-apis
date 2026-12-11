@@ -43,10 +43,6 @@ public class EmpleadosController(ISender sender) : ControllerBase
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateEmpleadoCommand command)
     {
         command = command with { Id = id };
-        if (id != command.Id)
-        {
-            return BadRequest("ID mismatch.");
-        }
 
         var result = await sender.Send(command);
         return result.ToActionResult();

@@ -4,8 +4,11 @@ using SOFIA.Application.Citas.Commands.CerrarCita;
 using SOFIA.Application.Citas.Commands.ProgramarCita;
 using SOFIA.Application.Citas.Commands.ReprogramarCita;
 using SOFIA.Application.Citas.Queries.GetCitas;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
+using SOFIA.Infrastructure.Persistence;
 using SOFIA.IntegrationTests.Infrastructure;
 
 namespace SOFIA.IntegrationTests.Citas;
@@ -50,6 +53,26 @@ public class CitasIntegrationTests : BaseIntegrationTest
         _ = cita.ServicioNombre.Should().Be("Medida de presión");
         _ = cita.PacienteContacto.Should().Be("987654321");
         _ = otraSucursal.Value!.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveChanges_ShouldRejectTheSecondChange_WhenTheAppointmentWasChangedSinceItWasRead()
+    {
+        var (pacienteId, servicioId) = await SeedAsync();
+        var citaId = (await Sender.Send(Cita(pacienteId, servicioId))).Value;
+        using var scopeA = Factory.CreateTestScope();
+        using var scopeB = Factory.CreateTestScope();
+        var contextA = scopeA.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var contextB = scopeB.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var citaA = await contextA.CitasServicio.IgnoreQueryFilters().SingleAsync(c => c.Id == citaId);
+        var citaB = await contextB.CitasServicio.IgnoreQueryFilters().SingleAsync(c => c.Id == citaId);
+
+        _ = citaA.Cerrar(EstadoCita.Cancelada).IsSuccess.Should().BeTrue();
+        _ = await contextA.SaveChangesAsync();
+        _ = citaB.Cerrar(EstadoCita.NoAsistio).IsSuccess.Should().BeTrue();
+        var act = () => contextB.SaveChangesAsync();
+
+        _ = await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
     }
 
     [Fact]

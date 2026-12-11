@@ -21,5 +21,10 @@ public class CitaServicioConfiguration : IEntityTypeConfiguration<CitaServicio>
         _ = builder.Property(x => x.SucursalId).HasColumnName("Sucursal_ID");
         _ = builder.Property(x => x.LoteId).HasColumnName("Lote_ID");
         _ = builder.Property(x => x.VentaPreviaId).HasColumnName("VentaPrevia_ID");
+
+        // Two sales collecting the same appointment at once must not both succeed
+        _ = builder.Property(x => x.RowVersion)
+            .HasColumnName("RowVersion")
+            .IsRowVersion();
     }
 }

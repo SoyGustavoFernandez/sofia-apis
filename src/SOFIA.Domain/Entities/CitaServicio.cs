@@ -27,6 +27,7 @@ public sealed class CitaServicio : BaseEntity
     public string? Resultado { get; private set; }
     public Guid? VentaPreviaId { get; private set; }
     public Guid? VentaId { get; private set; }
+    public byte[] RowVersion { get; private set; } = [];
     public DateTimeOffset? FechaAtencion { get; private set; }
 
     public static Result<CitaServicio> Create(Guid pacienteId, Guid servicioId, Guid sucursalId, DateTimeOffset fechaHora, bool aceptaRecordatorio, DateTimeOffset ahora)

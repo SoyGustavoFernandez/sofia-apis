@@ -13,6 +13,8 @@ public static class DependencyInjection
         _ = services.AddMediatR(cfg =>
         {
             _ = cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
+            // MediatR 14 only reads its license key from this property, so it comes from the environment
+            cfg.LicenseKey = Environment.GetEnvironmentVariable("MEDIATR_LICENSE_KEY");
             _ = cfg.AddOpenBehavior(typeof(SanitizationBehavior<,>));
             _ = cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             _ = cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));

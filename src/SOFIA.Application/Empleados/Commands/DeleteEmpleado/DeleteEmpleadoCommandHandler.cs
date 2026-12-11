@@ -25,6 +25,16 @@ public class DeleteEmpleadoCommandHandler(IApplicationDbContext context) : IRequ
                 409);
         }
 
+        // The account must be deleted first: removing only the employee would leave a hidden account that keeps the username taken
+        var tieneCuenta = await context.Cuentas
+            .AnyAsync(c => c.EmpleadoId == request.Id && !c.IsDeleted, cancellationToken);
+        if (tieneCuenta)
+        {
+            return Result.Failure(
+                Error.Conflict("Empleado.ConCuenta", "Cannot delete an employee who has a user account."),
+                409);
+        }
+
         _ = context.Empleados.Remove(entity);
 
         _ = await context.SaveChangesAsync(cancellationToken);

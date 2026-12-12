@@ -107,8 +107,9 @@ public class RolesController(ISender sender, IExcelReaderService excelReader) : 
             .GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                .SelectMany(m => m.GetCustomAttributes<HasPermissionAttribute>()))
-            .GroupBy(a => a.Module, a => a.Action)
+                .SelectMany(m => m.GetCustomAttributes<HasPermissionAttribute>().Select(a => (a.Module, a.Action))
+                    .Concat(m.GetCustomAttributes<HasPermissionOrPlataformaAttribute>().Select(a => (a.Module, a.Action)))))
+            .GroupBy(p => p.Module, p => p.Action)
             .Select(g => new { Modulo = g.Key, Acciones = g.Distinct().OrderBy(a => a).ToList() })
             .OrderBy(g => g.Modulo)
             .ToList();

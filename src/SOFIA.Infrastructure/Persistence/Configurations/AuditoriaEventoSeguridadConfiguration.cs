@@ -8,7 +8,8 @@ public sealed class AuditoriaEventoSeguridadConfiguration : IEntityTypeConfigura
 {
     public void Configure(EntityTypeBuilder<AuditoriaEventoSeguridad> builder)
     {
-        _ = builder.ToTable("Auditoria_Eventos_Seguridad");
+        // Declaring the trigger keeps EF from emitting an OUTPUT clause SQL Server would reject
+        _ = builder.ToTable("Auditoria_Eventos_Seguridad", t => t.HasTrigger("TR_Auditoria_Eventos_Inmutables"));
 
         _ = builder.HasKey(x => x.Id);
 

@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Application.Security;
@@ -16,7 +17,8 @@ public class RegistrarEmpresaCommandHandler(
     IApplicationDbContext context,
     IPasswordHasher passwordHasher,
     IJwtProvider jwtProvider,
-    INuevaEmpresaNotifier notifier) : IRequestHandler<RegistrarEmpresaCommand, Result<LoginResult>>
+    INuevaEmpresaNotifier notifier,
+    ICurrentUser currentUser) : IRequestHandler<RegistrarEmpresaCommand, Result<LoginResult>>
 {
     private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
 
@@ -72,6 +74,7 @@ public class RegistrarEmpresaCommandHandler(
         var (rawToken, tokenHash) = TokenHasher.GenerateRefreshToken();
         var expiry = DateTimeOffset.UtcNow.Add(RefreshTokenLifetime);
         _ = context.RefreshTokens.Add(DomainRefreshToken.Create(cuenta.Id, tokenHash, expiry));
+        context.RegistrarEvento(empleado.Id, AuditTablas.Empresas, empresa.Id, AuditEventos.EmpresaRegistrar, currentUser.ClientIpAddress, empresa.Id);
 
         _ = await context.SaveChangesAsync(cancellationToken);
 

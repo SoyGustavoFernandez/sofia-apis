@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Domain.Common;
@@ -54,6 +55,7 @@ public class LoginCommandHandler(
         if (!passwordValid)
         {
             cuenta.RegisterFailedAttempt();
+            context.RegistrarEventoDeCuenta(cuenta, cuenta.BloqueadoHasta.HasValue ? AuditEventos.CuentaBloqueo : AuditEventos.LoginFallido, currentUser.ClientIpAddress);
             _ = await context.SaveChangesAsync(cancellationToken);
             logger.LogWarning("Failed login attempt for username {Username} from IP {IpAddress} â€” invalid password. Failed attempts: {FailedAttempts}.", request.NombreUsuario, ip, cuenta.IntentosFallidos);
             return Result.Failure<LoginResult>(Error.Unauthorized("Auth.InvalidCredentials", "Invalid username or password."), 401);
@@ -79,6 +81,7 @@ public class LoginCommandHandler(
         var expiry = DateTimeOffset.UtcNow.Add(RefreshTokenLifetime);
         var refreshToken = DomainRefreshToken.Create(cuenta.Id, tokenHash, expiry);
         _ = context.RefreshTokens.Add(refreshToken);
+        context.RegistrarEventoDeCuenta(cuenta, AuditEventos.LoginOk, currentUser.ClientIpAddress);
 
         _ = await context.SaveChangesAsync(cancellationToken);
 

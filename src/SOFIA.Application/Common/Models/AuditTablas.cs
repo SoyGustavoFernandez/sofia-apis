@@ -15,4 +15,7 @@ public static class AuditTablas
     public const string PlataformaConfiguracionPago = "Plataforma_Configuracion_Pago";
     public const string SunatConfiguraciones = "SUNAT_Configuracion";
     public const string SunatEnvios = "SUNAT_Envios";
+    public const string Empleados = "Empleados";
+    public const string Cuarentena = "DIGEMID_Inventario_Cuarentena";
+    public const string ActasDestruccion = "DIGEMID_Actas_Destruccion";
 }

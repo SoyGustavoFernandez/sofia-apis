@@ -1,6 +1,7 @@
 using MediatR;
 using SOFIA.Application.Common.Behaviors;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Common.Models;
 using SOFIA.Application.Ventas.Commands.CreateVenta;
 using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Enums;
@@ -16,4 +17,7 @@ public record CompletarVentaCommand(
     decimal? MontoCubiertoSeguro = null,
     bool RecetaVerificada = false,
     TipoComprobante? TipoComprobante = null,
-    ClienteFacturaDto? ClienteFactura = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock;
+    ClienteFacturaDto? ClienteFactura = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock, IAuditableCommand
+{
+    public AuditEntry? GetAuditEntry(object? resultValue) => new(AuditEventos.VentaCompletar, AuditTablas.Ventas, VentaId);
+}

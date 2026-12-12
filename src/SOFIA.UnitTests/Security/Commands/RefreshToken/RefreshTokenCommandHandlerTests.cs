@@ -1,3 +1,4 @@
+using SOFIA.Application.Common.Models;
 using System.Security.Cryptography;
 using System.Text;
 using FluentAssertions;
@@ -22,6 +23,7 @@ public class RefreshTokenCommandHandlerTests
     private Cuenta _cuenta = CuentaFactory.WithBaseBranch(TenantId, TenantId);
     private readonly Empresa _empresa = EmpresaFactory.WithId(TenantId);
     private readonly List<DomainRefreshToken> _tokens = [];
+    private readonly List<AuditoriaEventoSeguridad> _eventos = [];
     private readonly RefreshTokenCommandHandler _handler;
 
     public RefreshTokenCommandHandlerTests()
@@ -36,11 +38,15 @@ public class RefreshTokenCommandHandlerTests
         _handler = new RefreshTokenCommandHandler(
             _dbContextMock.Object,
             _jwtProviderMock.Object,
+            new Mock<ICurrentUser>().Object,
             NullLogger<RefreshTokenCommandHandler>.Instance);
     }
 
     private void SetupContext()
     {
+        var auditoria = new List<AuditoriaEventoSeguridad>().BuildMockDbSet();
+        _ = auditoria.Setup(d => d.Add(It.IsAny<AuditoriaEventoSeguridad>())).Callback<AuditoriaEventoSeguridad>(_eventos.Add);
+        _ = _dbContextMock.Setup(c => c.AuditoriasEventosSeguridad).Returns(auditoria.Object);
         var tokensDbSet = _tokens.BuildMockDbSet();
         _ = tokensDbSet.Setup(d => d.Add(It.IsAny<DomainRefreshToken>()));
         _ = _dbContextMock.Setup(c => c.RefreshTokens).Returns(tokensDbSet.Object);
@@ -167,6 +173,18 @@ public class RefreshTokenCommandHandlerTests
         _ = currentSession.IsRevoked.Should().BeTrue(because: "a replayed token means the cookie was stolen");
         _ = _cuenta.SecurityStamp.Should().NotBe(stampBefore, because: "live access tokens must stop working too");
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRecordTheReuse_WhenRotatedTokenIsReplayedAfterGracePeriod()
+    {
+        var replayed = AddToken(RawToken);
+        RevokeAt(replayed, DateTimeOffset.UtcNow.AddMinutes(-5));
+        SetupContext();
+
+        _ = await _handler.Handle(new RefreshTokenCommand(RawToken), CancellationToken.None);
+
+        _ = _eventos.Should().ContainSingle().Which.TipoAccion.Should().Be(AuditEventos.SesionReuso);
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using MediatR;
 using SOFIA.Application.Common.Behaviors;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Common.Models;
 using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
@@ -22,7 +23,12 @@ public record CreateVentaCommand(
     bool RecetaVerificada = false,
     CreateVentaAtencionDto? Atencion = null,
     TipoComprobante? TipoComprobante = null,
-    ClienteFacturaDto? ClienteFactura = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock;
+    ClienteFacturaDto? ClienteFactura = null) : ICommand<VentaCreadaDto>, IProtegeReservaStock, IAuditableCommand
+{
+    // A parked sale moves no money yet, so only a collected one is recorded
+    public AuditEntry? GetAuditEntry(object? resultValue) =>
+        Estado == EstadoVenta.Completada && resultValue is VentaCreadaDto venta ? new(AuditEventos.VentaCrear, AuditTablas.Ventas, venta.VentaId) : null;
+}
 
 // The service performed and charged in this sale; its price comes from the catalog
 public record CreateVentaAtencionDto(

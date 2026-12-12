@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Application.Security.Commands.Login;
@@ -13,6 +14,7 @@ namespace SOFIA.Application.Security.Commands.RefreshToken;
 public class RefreshTokenCommandHandler(
     IApplicationDbContext context,
     IJwtProvider jwtProvider,
+    ICurrentUser currentUser,
     ILogger<RefreshTokenCommandHandler> logger) : IRequestHandler<RefreshTokenCommand, Result<LoginResult>>
 {
     private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
@@ -108,7 +110,11 @@ public class RefreshTokenCommandHandler(
         var cuenta = await context.Cuentas
             .IgnoreQueryFilters([QueryFilters.Tenant])
             .FirstOrDefaultAsync(c => c.Id == cuentaId, cancellationToken);
-        cuenta?.InvalidateSecurityStamp();
+        if (cuenta is not null)
+        {
+            cuenta.InvalidateSecurityStamp();
+            context.RegistrarEventoDeCuenta(cuenta, AuditEventos.SesionReuso, currentUser.ClientIpAddress);
+        }
 
         _ = await context.SaveChangesAsync(cancellationToken);
     }

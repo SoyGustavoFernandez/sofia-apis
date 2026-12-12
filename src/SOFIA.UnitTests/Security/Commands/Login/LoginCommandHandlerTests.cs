@@ -1,3 +1,4 @@
+using SOFIA.Application.Common.Models;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using MockQueryable.Moq;
@@ -19,9 +20,13 @@ public class LoginCommandHandlerTests
     private readonly Cuenta _cuenta = CuentaFactory.WithBaseBranch(TenantId, TenantId, passwordHash: "real_hash");
     private readonly Empresa _empresa = EmpresaFactory.WithId(TenantId);
     private readonly LoginCommandHandler _handler;
+    private readonly List<AuditoriaEventoSeguridad> _eventos = [];
 
     public LoginCommandHandlerTests()
     {
+        var auditoria = new List<AuditoriaEventoSeguridad>().BuildMockDbSet();
+        _ = auditoria.Setup(d => d.Add(It.IsAny<AuditoriaEventoSeguridad>())).Callback<AuditoriaEventoSeguridad>(_eventos.Add);
+        _ = _dbContextMock.Setup(c => c.AuditoriasEventosSeguridad).Returns(auditoria.Object);
         _ = _dbContextMock.Setup(c => c.Cuentas).Returns(new List<Cuenta> { _cuenta }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa> { _empresa }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.RefreshTokens).Returns(new List<DomainRefreshToken>().BuildMockDbSet().Object);
@@ -48,6 +53,33 @@ public class LoginCommandHandlerTests
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = result.Value!.AccessToken.Should().Be("fake.jwt.token");
+    }
+
+    [Theory]
+    [InlineData(true, AuditEventos.LoginOk)]
+    [InlineData(false, AuditEventos.LoginFallido)]
+    public async Task Handle_KnownAccount_RecordsTheAttempt(bool passwordOk, string evento)
+    {
+        _ = _passwordHasherMock.Setup(p => p.Verify("Clave123", "real_hash")).Returns(passwordOk);
+
+        _ = await _handler.Handle(new LoginCommand("usuario", "Clave123"), CancellationToken.None);
+
+        var registrado = _eventos.Should().ContainSingle().Subject;
+        _ = registrado.TipoAccion.Should().Be(evento);
+        _ = registrado.RegistroIdAfectado.Should().Be(_cuenta.Id);
+        _ = registrado.PayloadNuevo.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_FifthWrongPassword_RecordsTheLockout()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            _ = await _handler.Handle(new LoginCommand("usuario", "mala"), CancellationToken.None);
+        }
+
+        _ = _eventos.Should().HaveCount(5);
+        _ = _eventos[^1].TipoAccion.Should().Be(AuditEventos.CuentaBloqueo);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Domain.Common;
@@ -37,11 +38,7 @@ public class ResetPasswordCommandHandler(
         await context.RevokeAllRefreshTokensAsync(cuenta.Id, cancellationToken);
 
         // Anonymous flow bypasses AuditBehavior, so the account owner is recorded as the actor here
-        var evento = AuditoriaEventoSeguridad.Create(cuenta.EmpleadoId, AuditTablas.Cuentas, cuenta.Id, AuditEventos.ClaveRestablecer, null, null, currentUser.ClientIpAddress, tenantId: cuenta.TenantId);
-        if (evento.IsSuccess)
-        {
-            _ = context.AuditoriasEventosSeguridad.Add(evento.Value);
-        }
+        context.RegistrarEventoDeCuenta(cuenta, AuditEventos.ClaveRestablecer, currentUser.ClientIpAddress);
 
         _ = await context.SaveChangesAsync(cancellationToken);
 

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Domain.Common;
@@ -7,7 +8,7 @@ using SOFIA.Domain.Entities;
 
 namespace SOFIA.Application.Security.Commands.Logout;
 
-public class LogoutCommandHandler(IApplicationDbContext context) : IRequestHandler<LogoutCommand, Result>
+public class LogoutCommandHandler(IApplicationDbContext context, ICurrentUser currentUser) : IRequestHandler<LogoutCommand, Result>
 {
     private const int MaxAttempts = 3;
 
@@ -45,6 +46,11 @@ public class LogoutCommandHandler(IApplicationDbContext context) : IRequestHandl
             .IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(c => cuentaIds.Contains(c.Id))
             .ToListAsync(cancellationToken);
+
+        foreach (var cuenta in cuentas)
+        {
+            context.RegistrarEventoDeCuenta(cuenta, AuditEventos.Logout, currentUser.ClientIpAddress);
+        }
 
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {

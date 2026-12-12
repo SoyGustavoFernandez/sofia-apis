@@ -34,4 +34,17 @@ public static class AuditEventos
     public const string PagoConfigGuardar = "PAGO_CONFIG_GUARDAR";
     public const string SunatConfigGuardar = "SUNAT_CONFIG_GUARDAR";
     public const string SunatEnvioReintentar = "SUNAT_ENVIO_REINTENTAR";
+    public const string LoginOk = "LOGIN_OK";
+    public const string LoginFallido = "LOGIN_FALLIDO";
+    public const string CuentaBloqueo = "CUENTA_BLOQUEO";
+    public const string Logout = "LOGOUT";
+    public const string SesionReuso = "SESION_REUSO";
+    public const string EmpresaRegistrar = "EMPRESA_REGISTRAR";
+    public const string EmpleadoCrear = "EMPLEADO_CREAR";
+    public const string EmpleadoActualizar = "EMPLEADO_ACTUALIZAR";
+    public const string EmpleadoEliminar = "EMPLEADO_ELIMINAR";
+    public const string CuarentenaAislar = "CUARENTENA_AISLAR";
+    public const string ActaDestruccion = "ACTA_DESTRUCCION";
+    public const string VentaCrear = "VENTA_CREAR";
+    public const string VentaCompletar = "VENTA_COMPLETAR";
 }

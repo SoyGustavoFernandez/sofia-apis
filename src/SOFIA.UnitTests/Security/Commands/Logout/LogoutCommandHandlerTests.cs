@@ -1,3 +1,4 @@
+using SOFIA.Application.Common.Models;
 using System.Security.Cryptography;
 using System.Text;
 using FluentAssertions;
@@ -18,6 +19,7 @@ public class LogoutCommandHandlerTests
     private readonly Mock<IApplicationDbContext> _dbContextMock = new();
     private readonly Cuenta _cuenta = CuentaFactory.WithBaseBranch(Guid.NewGuid(), null);
     private readonly List<DomainRefreshToken> _tokens = [];
+    private readonly List<AuditoriaEventoSeguridad> _eventos = [];
     private readonly LogoutCommandHandler _handler;
 
     public LogoutCommandHandlerTests()
@@ -26,11 +28,14 @@ public class LogoutCommandHandlerTests
             .Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
-        _handler = new LogoutCommandHandler(_dbContextMock.Object);
+        _handler = new LogoutCommandHandler(_dbContextMock.Object, new Mock<ICurrentUser>().Object);
     }
 
     private void SetupContext()
     {
+        var auditoria = new List<AuditoriaEventoSeguridad>().BuildMockDbSet();
+        _ = auditoria.Setup(d => d.Add(It.IsAny<AuditoriaEventoSeguridad>())).Callback<AuditoriaEventoSeguridad>(_eventos.Add);
+        _ = _dbContextMock.Setup(c => c.AuditoriasEventosSeguridad).Returns(auditoria.Object);
         _ = _dbContextMock.Setup(c => c.RefreshTokens).Returns(_tokens.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Cuentas).Returns(new List<Cuenta> { _cuenta }.BuildMockDbSet().Object);
     }
@@ -60,6 +65,17 @@ public class LogoutCommandHandlerTests
         _ = otherDevice.IsRevoked.Should().BeTrue();
         _ = _cuenta.SecurityStamp.Should().NotBe(stamp);
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRecordTheLogout_WhenASessionIsClosed()
+    {
+        _ = AddToken(RawToken);
+        SetupContext();
+
+        _ = await _handler.Handle(new LogoutCommand(RefreshToken: RawToken), CancellationToken.None);
+
+        _ = _eventos.Should().ContainSingle().Which.TipoAccion.Should().Be(AuditEventos.Logout);
     }
 
     [Fact]

@@ -14,6 +14,7 @@ public class RegistrarEmpresaCommandHandlerTests
     private readonly Mock<IPasswordHasher> _passwordHasherMock = new();
     private readonly Mock<IJwtProvider> _jwtProviderMock = new();
     private readonly Mock<INuevaEmpresaNotifier> _notifierMock = new();
+    private readonly List<AuditoriaEventoSeguridad> _eventos = [];
     private readonly RegistrarEmpresaCommandHandler _handler;
 
     private const string FakeToken = "fake.jwt.token";
@@ -30,11 +31,15 @@ public class RegistrarEmpresaCommandHandlerTests
             _dbContextMock.Object,
             _passwordHasherMock.Object,
             _jwtProviderMock.Object,
-            _notifierMock.Object);
+            _notifierMock.Object,
+            new Mock<ICurrentUser>().Object);
     }
 
     private void SetupEmptyContext()
     {
+        var auditoria = new List<AuditoriaEventoSeguridad>().BuildMockDbSet();
+        _ = auditoria.Setup(d => d.Add(It.IsAny<AuditoriaEventoSeguridad>())).Callback<AuditoriaEventoSeguridad>(_eventos.Add);
+        _ = _dbContextMock.Setup(c => c.AuditoriasEventosSeguridad).Returns(auditoria.Object);
         var empresasDbSet = new List<Empresa>().BuildMockDbSet();
         _ = empresasDbSet.Setup(d => d.Add(It.IsAny<Empresa>()));
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(empresasDbSet.Object);
@@ -123,6 +128,18 @@ public class RegistrarEmpresaCommandHandlerTests
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = result.Value!.AccessToken.Should().Be(FakeToken);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRecordTheRegistrationWithoutPersonalData_WhenSuccessful()
+    {
+        SetupEmptyContext();
+
+        _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
+
+        var registrado = _eventos.Should().ContainSingle().Subject;
+        _ = registrado.TipoAccion.Should().Be(AuditEventos.EmpresaRegistrar);
+        _ = registrado.PayloadNuevo.Should().BeNull();
     }
 
     [Fact]

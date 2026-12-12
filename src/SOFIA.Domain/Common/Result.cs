@@ -29,8 +29,19 @@ public class Result
     public static Result Success(int statusCode = 200) => new(true, Error.None, statusCode);
     public static Result<TValue> Success<TValue>(TValue value, int statusCode = 200) => new(value, true, Error.None, statusCode);
 
-    public static Result Failure(Error error, int statusCode = 400) => new(false, error, statusCode);
-    public static Result<TValue> Failure<TValue>(Error error, int statusCode = 400) => new(default!, false, error, statusCode);
+    public static Result Failure(Error error, int? statusCode = null) => new(false, error, statusCode ?? StatusFor(error));
+    public static Result<TValue> Failure<TValue>(Error error, int? statusCode = null) => new(default!, false, error, statusCode ?? StatusFor(error));
+
+    // The error type decides the status unless the caller asks for a specific one
+    private static int StatusFor(Error error) => error.Type switch
+    {
+        ErrorType.NotFound => 404,
+        ErrorType.Conflict => 409,
+        ErrorType.Unauthorized => 401,
+        ErrorType.Forbidden => 403,
+        ErrorType.Validation or ErrorType.Failure => 400,
+        _ => 400,
+    };
 }
 
 public class Result<TValue> : Result

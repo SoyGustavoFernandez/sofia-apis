@@ -5,7 +5,7 @@ namespace SOFIA.API.Extensions;
 public static class ResultExtensions
 {
     public static IActionResult ToActionResult<T>(this Result<T> result) =>
-        result.IsSuccess ? new OkObjectResult(result.Value) : result.ToProblemResult();
+        result.IsSuccess ? new ObjectResult(result.Value) { StatusCode = result.StatusCode } : result.ToProblemResult();
 
     public static IActionResult ToActionResult(this Result result) =>
         result.IsSuccess ? new NoContentResult() : result.ToProblemResult();

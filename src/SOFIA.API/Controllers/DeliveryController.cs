@@ -40,7 +40,7 @@ public class DeliveryController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetDespachoDeliveryById(Guid id)
     {
         var result = await sender.Send(new GetDespachoDeliveryByIdQuery(id));
-        return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
+        return result.ToActionResult();
     }
 
     [HttpDelete("{id}")]
@@ -48,7 +48,7 @@ public class DeliveryController(ISender sender) : ControllerBase
     public async Task<IActionResult> DeleteDespachoDelivery(Guid id)
     {
         var result = await sender.Send(new DeleteDespachoDeliveryCommand(id));
-        return !result.IsSuccess ? result.ToProblemResult() : Ok(result);
+        return result.ToActionResult();
     }
 
 }

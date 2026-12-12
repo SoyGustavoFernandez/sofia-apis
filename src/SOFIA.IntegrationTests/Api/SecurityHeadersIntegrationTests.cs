@@ -1,7 +1,10 @@
 using System.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using SOFIA.Infrastructure.Persistence;
 using SOFIA.IntegrationTests.Infrastructure;
 
 namespace SOFIA.IntegrationTests.Api;
@@ -43,6 +46,22 @@ public class SecurityHeadersIntegrationTests(SofiaWebAppFactory factory) : BaseI
         _ = response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         _ = body.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["status", "timestamp"]);
+    }
+
+    [Fact]
+    public async Task HealthEndpoint_ShouldAnswerServiceUnavailable_WhenTheDatabaseIsUnreachable()
+    {
+        var client = Factory
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                _ = services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+                _ = services.AddDbContext<ApplicationDbContext>(o => o.UseSqlServer("Server=127.0.0.1,1;Database=none;User Id=sa;Password=x;Connect Timeout=2;TrustServerCertificate=True"));
+            }))
+            .CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+
+        var response = await client.GetAsync("/health");
+
+        _ = response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }
 
     private static void AssertSecurityHeaders(HttpResponseMessage response)

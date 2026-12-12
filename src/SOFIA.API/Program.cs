@@ -117,12 +117,13 @@ _ = app.UseRateLimiter();
 
 _ = app.MapControllers();
 
-// Health Check Endpoint (anonymous, so it exposes no version or environment details)
-_ = app.MapGet("/health", () => Results.Ok(new
+// Health Check Endpoint (anonymous, so it exposes no version or environment details); answers 503 when the database is unreachable
+_ = app.MapGet("/health", async (SOFIA.Infrastructure.Persistence.ApplicationDbContext db, CancellationToken ct) =>
 {
-    Status = "Healthy",
-    Timestamp = DateTimeOffset.UtcNow,
-}))
+    var databaseUp = await db.Database.CanConnectAsync(ct);
+    var body = new { Status = databaseUp ? "Healthy" : "Unhealthy", Timestamp = DateTimeOffset.UtcNow };
+    return databaseUp ? Results.Ok(body) : Results.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable);
+})
 .WithName("GetHealth")
 .AllowAnonymous();
 

@@ -86,6 +86,7 @@ _ = builder.Services.AddHttpContextAccessor();
 
 // Clean Architecture Layers Registration
 _ = builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+_ = builder.Services.AddSingleton<IPermissionCatalog, PermissionCatalog>();
 _ = builder.Services.AddSharedKernel();
 _ = builder.Services.AddDomain();
 _ = builder.Services.AddApplication();

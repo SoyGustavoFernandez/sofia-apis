@@ -36,6 +36,18 @@ public class DeleteRolCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_AdminRol_IsRefused()
+    {
+        var admin = Rol.Create(Rol.AdminRoleName, null).Value!;
+        _ = _dbContextMock.Setup(c => c.Roles).Returns(new List<Rol> { admin }.BuildMockDbSet().Object);
+
+        var result = await _handler.Handle(new DeleteRolCommand(admin.Id), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Rol.Admin.NoEliminable");
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_UnknownRol_ReturnsNotFoundWithoutInvalidating()
     {
         var result = await _handler.Handle(new DeleteRolCommand(Guid.NewGuid()), CancellationToken.None);

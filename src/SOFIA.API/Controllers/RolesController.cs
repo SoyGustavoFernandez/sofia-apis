@@ -1,4 +1,4 @@
-using System.Reflection;
+using SOFIA.API.Services;
 using SOFIA.Application.Common.Excel;
 using SOFIA.Application.Security.Commands.Roles.AssignPermission;
 using SOFIA.Application.Security.Commands.Roles.AssignRol;
@@ -103,14 +103,9 @@ public class RolesController(ISender sender, IExcelReaderService excelReader) : 
     [HttpGet("permissions/catalog")]
     public IActionResult GetPermissionsCatalog()
     {
-        var catalog = Assembly.GetExecutingAssembly()
-            .GetTypes()
-            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
-            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                .SelectMany(m => m.GetCustomAttributes<HasPermissionAttribute>().Select(a => (a.Module, a.Action))
-                    .Concat(m.GetCustomAttributes<HasPermissionOrPlataformaAttribute>().Select(a => (a.Module, a.Action)))))
+        var catalog = PermissionCatalog.Pairs
             .GroupBy(p => p.Module, p => p.Action)
-            .Select(g => new { Modulo = g.Key, Acciones = g.Distinct().OrderBy(a => a).ToList() })
+            .Select(g => new { Modulo = g.Key, Acciones = g.OrderBy(a => a).ToList() })
             .OrderBy(g => g.Modulo)
             .ToList();
         return Ok(catalog);

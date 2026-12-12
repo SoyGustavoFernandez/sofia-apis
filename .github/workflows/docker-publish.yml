@@ -94,7 +94,11 @@ jobs:
       # The runner IP changes on every run and is not always inside Azure, so it gets a temporary SQL firewall rule
       - name: Allow this runner through the SQL firewall
         run: |
-          runner_ip=$(curl --silent --show-error --fail https://api.ipify.org)
+          runner_ip=""
+          for service in https://api.ipify.org https://checkip.amazonaws.com https://ifconfig.me/ip; do
+            runner_ip=$(curl --silent --fail --max-time 10 "$service" | tr -d '[:space:]') && [ -n "$runner_ip" ] && break
+          done
+          if [ -z "$runner_ip" ]; then echo "::error::Could not find the runner IP"; exit 1; fi
           az sql server firewall-rule create --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" --start-ip-address "$runner_ip" --end-ip-address "$runner_ip" --output none
 
       # Migrations run before the new API starts, so every script must stay compatible with the API version still running
@@ -125,7 +129,16 @@ jobs:
         if: always()
         run: az sql server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" || echo "::warning::The temporary SQL firewall rule could not be removed, delete it by hand"
 
+      - name: Remember the running images
+        id: previous
+        run: |
+          for app in api presidio; do
+            image=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "ca-sofia-$app" --query "properties.template.containers[0].image" --output tsv)
+            echo "$app=$image" >> "$GITHUB_OUTPUT"
+          done
+
       - name: Deploy sofia-api
+        id: deploy_api
         run: az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --image "ghcr.io/soygustavofernandez/sofia-api:${{ github.sha }}" --output none
 
       - name: Deploy sofia-presidio
@@ -135,3 +148,22 @@ jobs:
         run: |
           fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --query properties.configuration.ingress.fqdn --output tsv)
           curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "https://$fqdn/health"
+
+      # Migrations are not reverted: they must stay compatible with the previous images
+      - name: Roll back to the previous images
+        if: failure() && steps.deploy_api.outcome != 'skipped'
+        env:
+          PREVIOUS_API: ${{ steps.previous.outputs.api }}
+          PREVIOUS_PRESIDIO: ${{ steps.previous.outputs.presidio }}
+        run: |
+          az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --image "$PREVIOUS_API" --output none
+          az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-presidio --image "$PREVIOUS_PRESIDIO" --output none
+
+      # Runs last so a leftover rule turns the run red without blocking the deployment
+      - name: Check the temporary SQL firewall rule is gone
+        if: always()
+        run: |
+          rule="github-run-${{ github.run_id }}-${{ github.run_attempt }}"
+          if az sql server firewall-rule show --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "$rule" --output none 2>/dev/null; then
+            az sql server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "$rule" || { echo "::error::Delete the SQL firewall rule $rule by hand"; exit 1; }
+          fi

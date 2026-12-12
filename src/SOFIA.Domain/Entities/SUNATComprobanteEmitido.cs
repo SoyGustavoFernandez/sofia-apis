@@ -6,6 +6,9 @@ namespace SOFIA.Domain.Entities;
 public sealed class SunatComprobanteEmitido : BaseEntity
 {
     public const int DireccionClienteMaxLength = 200;
+    public const int EmisorRazonSocialMaxLength = 200;
+    public const int EmisorRucMaxLength = 11;
+    public const int EmisorDireccionMaxLength = 255;
 
     private SunatComprobanteEmitido() { }
 
@@ -19,6 +22,11 @@ public sealed class SunatComprobanteEmitido : BaseEntity
 
     // Only invoices carry it, it is printed and sent to the billing API
     public string? DireccionCliente { get; private set; }
+
+    // Issuer as it was when the document was issued, so later changes to the company or branch do not rewrite it
+    public string? EmisorRazonSocial { get; private set; }
+    public string? EmisorRuc { get; private set; }
+    public string? EmisorDireccion { get; private set; }
     public decimal MontoGravadoIgv { get; private set; }
     public decimal MontoExonerado { get; private set; }
     public decimal MontoInafecto { get; private set; }
@@ -52,7 +60,10 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         string? urlPublicaVerificacion,
         DateTime? fechaEmision = null,
         decimal montoInafecto = 0,
-        string? direccionCliente = null)
+        string? direccionCliente = null,
+        string? emisorRazonSocial = null,
+        string? emisorRuc = null,
+        string? emisorDireccion = null)
     {
         var idError = ValidateIds(transaccionId, serieId, numeroCorrelativo);
         if (idError is not null)
@@ -69,6 +80,11 @@ public sealed class SunatComprobanteEmitido : BaseEntity
         if (direccionCliente is { Length: > DireccionClienteMaxLength })
         {
             return Result.Failure<SunatComprobanteEmitido>(Error.Validation("SunatComprobanteEmitido.DireccionCliente", "Direccion Cliente must not exceed 200 characters."));
+        }
+
+        if (emisorRazonSocial?.Length > EmisorRazonSocialMaxLength || emisorRuc?.Length > EmisorRucMaxLength || emisorDireccion?.Length > EmisorDireccionMaxLength)
+        {
+            return Result.Failure<SunatComprobanteEmitido>(Error.Validation("SunatComprobanteEmitido.Emisor", "Issuer data exceeds the maximum length."));
         }
 
         var montoError = ValidateMontos(montoGravadoIgv, montoExonerado, montoInafecto, montoTotalIgv, montoTotalVenta);
@@ -93,6 +109,9 @@ public sealed class SunatComprobanteEmitido : BaseEntity
             NumeroIdentidadCliente = numeroIdentidadCliente,
             RazonSocialCliente = razonSocialCliente,
             DireccionCliente = string.IsNullOrWhiteSpace(direccionCliente) ? null : direccionCliente,
+            EmisorRazonSocial = emisorRazonSocial,
+            EmisorRuc = emisorRuc,
+            EmisorDireccion = emisorDireccion,
             MontoGravadoIgv = montoGravadoIgv,
             MontoExonerado = montoExonerado,
             MontoInafecto = montoInafecto,

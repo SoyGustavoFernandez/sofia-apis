@@ -52,6 +52,18 @@ public sealed class SunatComprobanteEmitidoConfiguration : IEntityTypeConfigurat
             .HasColumnName("Direccion_Cliente")
             .HasMaxLength(SunatComprobanteEmitido.DireccionClienteMaxLength);
 
+        _ = builder.Property(x => x.EmisorRazonSocial)
+            .HasColumnName("Emisor_Razon_Social")
+            .HasMaxLength(SunatComprobanteEmitido.EmisorRazonSocialMaxLength);
+
+        _ = builder.Property(x => x.EmisorRuc)
+            .HasColumnName("Emisor_Ruc")
+            .HasMaxLength(SunatComprobanteEmitido.EmisorRucMaxLength);
+
+        _ = builder.Property(x => x.EmisorDireccion)
+            .HasColumnName("Emisor_Direccion")
+            .HasMaxLength(SunatComprobanteEmitido.EmisorDireccionMaxLength);
+
         _ = builder.Property(x => x.MontoGravadoIgv)
             .HasColumnName("Monto_Gravado_IGV")
             .HasPrecision(12, 2)

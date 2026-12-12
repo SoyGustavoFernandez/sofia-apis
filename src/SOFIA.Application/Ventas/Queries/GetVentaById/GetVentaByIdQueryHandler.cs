@@ -6,6 +6,7 @@ using SOFIA.Application.Common.Models;
 using SOFIA.Application.Devoluciones.Common;
 using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Entities;
 
 namespace SOFIA.Application.Ventas.Queries.GetVentaById;
 
@@ -56,7 +57,7 @@ public class GetVentaByIdQueryHandler(
 
         var cantidadesDevueltas = await context.GetCantidadesDevueltasAsync([.. venta.Detalles.Select(d => d.Id)], cancellationToken);
         var devoluciones = comprobante != null ? await GetDevolucionesAsync(comprobante.Id, cancellationToken) : [];
-        var emisor = comprobante != null ? await VentaComprobanteGenerator.GetEmisorAsync(context, venta.SucursalId, cancellationToken) : null;
+        var emisor = comprobante != null ? await GetEmisorAsync(comprobante, venta.SucursalId, cancellationToken) : null;
 
         // A service deleted from the catalog keeps its name on past sales
         var servicioIds = venta.Servicios.Select(s => s.ServicioId).ToList();
@@ -123,6 +124,20 @@ public class GetVentaByIdQueryHandler(
         );
 
         return Result.Success(dto);
+    }
+
+    // The issuer saved with the document wins; the live company only fills what an older document lacks
+    private async Task<EmisorComprobante?> GetEmisorAsync(SunatComprobanteEmitido comprobante, Guid sucursalId, CancellationToken cancellationToken)
+    {
+        if (comprobante.EmisorRazonSocial is not null && comprobante.EmisorRuc is not null && comprobante.EmisorDireccion is not null)
+        {
+            return new EmisorComprobante(comprobante.EmisorRazonSocial, comprobante.EmisorRuc, comprobante.EmisorDireccion);
+        }
+
+        var actual = await VentaComprobanteGenerator.GetEmisorAsync(context, sucursalId, cancellationToken);
+        return actual is null
+            ? null
+            : new EmisorComprobante(comprobante.EmisorRazonSocial ?? actual.RazonSocial, comprobante.EmisorRuc ?? actual.Ruc, comprobante.EmisorDireccion ?? actual.Direccion);
     }
 
     // Returns credit the sale's boleta/factura; each one carries the credit note issued for it

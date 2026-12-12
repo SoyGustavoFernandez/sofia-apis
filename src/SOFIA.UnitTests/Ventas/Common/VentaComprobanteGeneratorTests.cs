@@ -128,6 +128,19 @@ public class VentaComprobanteGeneratorTests
     }
 
     [Fact]
+    public async Task EmitirBoletaAsync_ShouldSaveTheIssuerWithTheDocument()
+    {
+        SetupMocks([SerieActiva()]);
+
+        _ = await VentaComprobanteGenerator.EmitirBoletaAsync(_dbContextMock.Object, NuevaVenta(), _sucursalId, CancellationToken.None);
+
+        var comprobante = _comprobantes.Should().ContainSingle().Subject;
+        _ = comprobante.EmisorRuc.Should().Be(EmisorMocks.Ruc);
+        _ = comprobante.EmisorRazonSocial.Should().Be(EmisorMocks.RazonSocial);
+        _ = comprobante.EmisorDireccion.Should().Be(EmisorMocks.Direccion);
+    }
+
+    [Fact]
     public async Task EmitirBoletaAsync_ShouldBillTheSalesCustomer_WithTheirDocumentTypeAndNumber()
     {
         var paciente = PacienteCliente.Create(TipoDocumentoIdentidad.Dni, "45781236", "Juan Perez", new DateOnly(1990, 1, 1), null).Value!;

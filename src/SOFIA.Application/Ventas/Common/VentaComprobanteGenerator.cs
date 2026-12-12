@@ -95,7 +95,10 @@ public static class VentaComprobanteGenerator
             null,
             null,
             montoInafecto: montos.Inafecto,
-            direccionCliente: cliente.Direccion);
+            direccionCliente: cliente.Direccion,
+            emisorRazonSocial: emisor.RazonSocial,
+            emisorRuc: emisor.Ruc,
+            emisorDireccion: emisor.Direccion);
 
         if (!comprobanteResult.IsSuccess)
         {

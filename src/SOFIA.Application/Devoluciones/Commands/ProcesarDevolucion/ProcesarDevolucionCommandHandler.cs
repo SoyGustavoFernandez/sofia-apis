@@ -236,7 +236,10 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
             null, EstadoComprobanteSunat.NoEnviado, null, null, null,
             DateTime.UtcNow,
             montos.Inafecto,
-            origen.DireccionCliente);
+            origen.DireccionCliente,
+            origen.EmisorRazonSocial,
+            origen.EmisorRuc,
+            origen.EmisorDireccion);
 
         if (ncResult.IsFailure)
         {

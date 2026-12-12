@@ -26,6 +26,29 @@ public class SunatComprobanteEmitidoTests
     }
 
     [Fact]
+    public void Create_ShouldKeepTheIssuer_AndRejectIssuerDataThatDoesNotFit()
+    {
+        var ok = SunatComprobanteEmitido.Create(
+            Guid.NewGuid(), Guid.NewGuid(), 1,
+            TipoDocumentoIdentidad.Dni, "45781236", "Juan Perez",
+            84.75m, 0, 15.25m, 100m,
+            null, EstadoComprobanteSunat.NoEnviado, null, null, null,
+            emisorRazonSocial: "Botica Sofia SAC", emisorRuc: "20123456789", emisorDireccion: "Av. Peru 1");
+        var tooLong = SunatComprobanteEmitido.Create(
+            Guid.NewGuid(), Guid.NewGuid(), 1,
+            TipoDocumentoIdentidad.Dni, "45781236", "Juan Perez",
+            84.75m, 0, 15.25m, 100m,
+            null, EstadoComprobanteSunat.NoEnviado, null, null, null,
+            emisorRazonSocial: new string('x', SunatComprobanteEmitido.EmisorRazonSocialMaxLength + 1));
+
+        _ = ok.Value!.EmisorRazonSocial.Should().Be("Botica Sofia SAC");
+        _ = ok.Value.EmisorRuc.Should().Be("20123456789");
+        _ = ok.Value.EmisorDireccion.Should().Be("Av. Peru 1");
+        _ = tooLong.IsFailure.Should().BeTrue();
+        _ = tooLong.Error.Code.Should().Be("SunatComprobanteEmitido.Emisor");
+    }
+
+    [Fact]
     public void Anular_ShouldMarkTheDocumentAsVoided()
     {
         var comprobante = NoEnviado();

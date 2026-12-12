@@ -1,4 +1,5 @@
 using FluentValidation;
+using SOFIA.Application.Common.Extensions;
 
 namespace SOFIA.Application.Security.Commands.ChangePassword;
 
@@ -15,7 +16,7 @@ public class ChangePasswordCommandValidator : AbstractValidator<ChangePasswordCo
         // Same rules as account creation and password reset
         _ = RuleFor(x => x.NewPassword)
             .NotEmpty().WithMessage("New password is required.")
-            .MinimumLength(8).WithMessage("New password must be at least 8 characters long.")
+            .MustBeValidPassword()
             .NotEqual(x => x.CurrentPassword, StringComparer.Ordinal).WithMessage("New password must be different from the current password.");
     }
 }

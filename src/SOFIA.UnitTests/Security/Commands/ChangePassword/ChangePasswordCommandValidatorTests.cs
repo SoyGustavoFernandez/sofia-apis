@@ -31,6 +31,9 @@ public class ChangePasswordCommandValidatorTests
     [Theory]
     [InlineData("")]
     [InlineData("corta1")]
+    [InlineData("sinmayuscula1")]
+    [InlineData("SINMINUSCULA1")]
+    [InlineData("SinDigitoAlguno")]
     public void Validate_ShouldFail_WhenNewPasswordIsWeak(string newPassword)
     {
         var result = _validator.TestValidate(new ChangePasswordCommand(Guid.NewGuid(), "ClaveActual1", newPassword));

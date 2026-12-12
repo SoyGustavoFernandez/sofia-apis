@@ -1,4 +1,5 @@
 using FluentValidation;
+using SOFIA.Application.Common.Extensions;
 
 namespace SOFIA.Application.Security.Commands.ResetPassword;
 
@@ -14,6 +15,6 @@ public class ResetPasswordCommandValidator : AbstractValidator<ResetPasswordComm
 
         _ = RuleFor(x => x.NewPassword)
             .NotEmpty().WithMessage("New password is required.")
-            .MinimumLength(8).WithMessage("New password must be at least 8 characters long.");
+            .MustBeValidPassword();
     }
 }

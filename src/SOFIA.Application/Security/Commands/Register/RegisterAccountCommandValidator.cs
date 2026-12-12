@@ -1,4 +1,5 @@
 using FluentValidation;
+using SOFIA.Application.Common.Extensions;
 
 namespace SOFIA.Application.Security.Commands.Register;
 
@@ -15,6 +16,6 @@ public class RegisterAccountCommandValidator : AbstractValidator<RegisterAccount
 
         _ = RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")
-            .MinimumLength(8).WithMessage("Password must be at least 8 characters long.");
+            .MustBeValidPassword();
     }
 }

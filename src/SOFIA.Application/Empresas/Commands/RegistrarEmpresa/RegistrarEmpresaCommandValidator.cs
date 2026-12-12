@@ -1,4 +1,5 @@
 using FluentValidation;
+using SOFIA.Application.Common.Extensions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
@@ -23,7 +24,7 @@ public class RegistrarEmpresaCommandValidator : AbstractValidator<RegistrarEmpre
 
         _ = RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")
-            .MinimumLength(8).WithMessage("Password must be at least 8 characters long.");
+            .MustBeValidPassword();
 
         _ = RuleFor(x => x.RUC)
             .NotEmpty().WithMessage("RUC is required.")

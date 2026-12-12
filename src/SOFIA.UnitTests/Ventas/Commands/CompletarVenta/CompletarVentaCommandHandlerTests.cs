@@ -43,7 +43,7 @@ public class CompletarVentaCommandHandlerTests
         return Venta.Create(sucursalId ?? _sucursalId, empleadoId ?? _empleadoId, clienteId, Guid.NewGuid(), [detalle], EstadoVenta.Pendiente).Value!;
     }
 
-    private void SetupMocks(List<Venta> ventas, List<SunatSerieFiscal>? series = null, List<AseguradoraMedica>? aseguradoras = null, List<PosSesionCaja>? sesiones = null, CondicionVenta condicionVenta = CondicionVenta.VentaLibreOTC, bool exigirRegistroReceta = false, List<RecetaMedica>? recetas = null)
+    private void SetupMocks(List<Venta> ventas, List<SunatSerieFiscal>? series = null, List<AseguradoraMedica>? aseguradoras = null, List<PosSesionCaja>? sesiones = null, CondicionVenta condicionVenta = CondicionVenta.VentaLibreOTC, bool exigirRegistroReceta = false, List<RecetaMedica>? recetas = null, bool loteEnCuarentena = false, bool loteVencido = false)
     {
         var ventasDbSetMock = ventas.BuildMockDbSet();
         _ = _dbContextMock.Setup(c => c.Ventas).Returns(ventasDbSetMock.Object);
@@ -59,13 +59,21 @@ public class CompletarVentaCommandHandlerTests
         // Catalog behind the parked line: its product's sale condition drives the prescription policy
         var lote = LoteInventario.Create(_productoId, "L-001", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
         lote.SetId(_loteId);
+        if (loteVencido)
+        {
+            typeof(LoteInventario).GetProperty(nameof(LoteInventario.FechaCaducidad))!.SetValue(lote, DateTimeOffset.UtcNow.AddDays(-5));
+        }
+
+        var cuarentenas = loteEnCuarentena
+            ? new List<DigemidInventarioCuarentena> { DigemidInventarioCuarentena.Create(_sucursalId, _loteId, null, 1, "Quarantine", EstadoResolucionCuarentena.Retenido, Guid.NewGuid()).Value! }
+            : [];
         var medicamento = Medicamento.Create("COD-1", "Producto", Guid.NewGuid(), Guid.NewGuid(), condicionVenta, 10).Value!;
         medicamento.SetId(_productoId);
         _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { lote }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Medicamentos).Returns(new List<Medicamento> { medicamento }.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Recetas).Returns((recetas ?? []).BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(new List<InventarioSucursal> { InventarioSucursal.Create(_sucursalId, _loteId, 20).Value! }.BuildMockDbSet().Object);
-        _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(new List<DigemidInventarioCuarentena>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(cuarentenas.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.HistorialPreciosProveedor).Returns(new List<HistorialPrecioProveedor>().BuildMockDbSet().Object);
 
         var detallesList = ventas.SelectMany(v => v.Detalles).ToList();
@@ -395,6 +403,21 @@ public class CompletarVentaCommandHandlerTests
         [new CreateVentaPagoDto(MetodoPago.Efectivo, 20, null)],
         reenviarDetalles ? [new CreateVentaDetailDto(_loteId, 2)] : null,
         RecetaVerificada: recetaVerificada);
+
+    [Theory]
+    [InlineData(true, false, "Venta.Cuarentena")]
+    [InlineData(false, true, "Venta.Lote.Vencido")]
+    public async Task Handle_ShouldRejectAParkedLine_WhoseLotBecameUnsellableWhileWaiting(bool enCuarentena, bool vencido, string codigo)
+    {
+        var venta = CrearVentaPendiente();
+        SetupMocks([venta], loteEnCuarentena: enCuarentena, loteVencido: vencido);
+
+        var result = await _handler.Handle(Completar(venta, reenviarDetalles: false, recetaVerificada: false), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be(codigo);
+        _ = venta.Estado.Should().Be(EstadoVenta.Pendiente);
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
 
     [Theory]
     [InlineData(true)]

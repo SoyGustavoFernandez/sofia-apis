@@ -97,6 +97,12 @@ public static class VentaDetalleFactory
     public static async Task<Result<bool>> RequiereVerificacionRecetaAsync(IApplicationDbContext context, IReadOnlyCollection<DetalleVenta> detalles, bool exigirRegistroReceta, CancellationToken cancellationToken)
     {
         var loteIds = detalles.Select(d => d.LoteId).Distinct().ToList();
+        var vendibleResult = await ValidateLotesVendiblesAsync(context, loteIds, cancellationToken);
+        if (vendibleResult.IsFailure)
+        {
+            return Result.Failure<bool>(vendibleResult.Error);
+        }
+
         var condiciones = await (
             from l in context.LotesInventario
             join m in context.Medicamentos on l.ProductoId equals m.Id
@@ -123,6 +129,28 @@ public static class VentaDetalleFactory
         }
 
         return Result.Success(requiereVerificacionReceta);
+    }
+
+    // Parked lines may have been quarantined or expired since they were added
+    private static async Task<Result> ValidateLotesVendiblesAsync(IApplicationDbContext context, List<Guid> loteIds, CancellationToken cancellationToken)
+    {
+        var enCuarentena = await context.DigemidInventarioCuarentena
+            .Where(q => loteIds.Contains(q.LoteId) && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted)
+            .Select(q => q.LoteId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (enCuarentena != Guid.Empty)
+        {
+            return Result.Failure(Error.Validation("Venta.Cuarentena", $"Lot {enCuarentena} is in quarantine and cannot be sold under any circumstances."));
+        }
+
+        var ahora = DateTimeOffset.UtcNow;
+        var lotes = await context.LotesInventario.AsNoTracking().Where(l => loteIds.Contains(l.Id)).ToListAsync(cancellationToken);
+        var vencido = lotes.FirstOrDefault(l => l.EstaVencido(ahora));
+
+        return vencido is null
+            ? Result.Success()
+            : Result.Failure(Error.Validation("Venta.Lote.Vencido", $"Lot {vencido.NumeroLoteMfr} is expired and cannot be sold."));
     }
 
     private static Result<bool> EvaluateLineaGuardada(DetalleVenta detalle, Dictionary<Guid, CondicionVenta> condiciones, Dictionary<Guid, string?> numeros, bool exigirRegistroReceta)

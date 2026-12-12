@@ -6,4 +6,4 @@ using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.Proveedores.Commands.RegistrarPrecioProveedor;
 
-public record RegistrarPrecioProveedorCommand(Guid ProveedorId, Guid MedicamentoId, decimal PrecioCompra, decimal DescuentoPorcentaje) : ICommand<Guid>;
+public record RegistrarPrecioProveedorCommand(Guid ProveedorId, Guid MedicamentoId, decimal PrecioCompra, decimal DescuentoPorcentaje, int LeadTimeDias = 0, int CantidadMinCompra = 1) : ICommand<Guid>;

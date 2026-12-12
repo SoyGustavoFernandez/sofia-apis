@@ -35,6 +35,22 @@ public class RegistrarPrecioProveedorCommandValidatorTests
     }
 
     [Fact]
+    public void Validate_ShouldFail_WhenLeadTimeIsNegative()
+    {
+        var result = _validator.Validate(ValidCommand() with { LeadTimeDias = -1 });
+
+        _ = result.Errors.Should().Contain(e => e.ErrorCode == "PrecioProveedor.LeadTimeDias.Invalido");
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenMinimumQuantityIsBelowOne()
+    {
+        var result = _validator.Validate(ValidCommand() with { CantidadMinCompra = 0 });
+
+        _ = result.Errors.Should().Contain(e => e.ErrorCode == "PrecioProveedor.CantidadMinCompra.Invalido");
+    }
+
+    [Fact]
     public void Validate_ShouldFail_WhenPriceExceedsTheMaximum()
     {
         var result = _validator.Validate(ValidCommand() with { PrecioCompra = RegistrarPrecioProveedorCommandValidator.PrecioCompraMaximo + 1m });

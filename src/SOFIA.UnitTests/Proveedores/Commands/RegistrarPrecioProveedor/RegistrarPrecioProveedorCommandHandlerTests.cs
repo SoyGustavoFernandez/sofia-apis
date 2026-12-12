@@ -34,6 +34,15 @@ public class RegistrarPrecioProveedorCommandHandlerTests
     private RegistrarPrecioProveedorCommand Command(decimal precio = 10m, decimal descuento = 15m) => new(_proveedor.Id, _medicamento.Id, precio, descuento);
 
     [Fact]
+    public async Task Handle_ShouldStoreTheLeadTimeAndMinimumQuantity()
+    {
+        var result = await _handler.Handle(Command() with { LeadTimeDias = 7, CantidadMinCompra = 12 }, CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+        _ = _precios.Should().ContainSingle().Which.Should().Match<HistorialPrecioProveedor>(p => p.LeadTimeDias == 7 && p.CantidadMinCompra == 12);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenTheProveedorDoesNotExist()
     {
         var result = await _handler.Handle(Command() with { ProveedorId = Guid.NewGuid() }, CancellationToken.None);

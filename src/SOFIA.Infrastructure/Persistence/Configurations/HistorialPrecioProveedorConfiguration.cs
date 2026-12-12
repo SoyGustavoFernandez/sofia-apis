@@ -67,6 +67,7 @@ public class HistorialPrecioProveedorConfiguration : IEntityTypeConfiguration<Hi
         // Indexes
         _ = builder.HasIndex(x => x.ProveedorId);
         _ = builder.HasIndex(x => x.ProductoId);
+        _ = builder.HasIndex(x => new { x.ProveedorId, x.ProductoId }, "UX_Historial_Precios_Prov_Abierto").IsUnique().HasFilter("[Fecha_Fin_Vigencia] IS NULL AND [IsDeleted] = 0");
 
         // Soft delete query filter
 

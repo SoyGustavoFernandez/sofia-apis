@@ -25,7 +25,7 @@ public class RegistrarPrecioProveedorCommandHandler(IApplicationDbContext dbCont
         var ahora = DateTime.UtcNow;
         var costoNeto = Math.Round(request.PrecioCompra * (1m - (request.DescuentoPorcentaje / 100m)), 4, MidpointRounding.AwayFromZero);
 
-        var createResult = HistorialPrecioProveedor.Create(request.ProveedorId, request.MedicamentoId, costoNeto, ahora, null, 0);
+        var createResult = HistorialPrecioProveedor.Create(request.ProveedorId, request.MedicamentoId, costoNeto, ahora, null, request.LeadTimeDias, request.CantidadMinCompra);
         if (createResult.IsFailure)
         {
             return Result.Failure<Guid>(createResult.Error);

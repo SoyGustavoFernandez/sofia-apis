@@ -148,7 +148,8 @@ public static class DependencyInjection
 
         // AI and Privacy Services
         _ = services.AddHttpClient<IPrivacyService, PresidioPrivacyService>(client => ConfigurePresidioClient(client, configuration));
-        _ = services.AddHttpClient<IRecetaAnalyzer, GeminiRecetaAnalyzer>();
+        // A slow model call must not hold the user's request for the framework default of 100 seconds
+        _ = services.AddHttpClient<IRecetaAnalyzer, GeminiRecetaAnalyzer>(client => client.Timeout = TimeSpan.FromSeconds(90));
         _ = services.AddScoped<IBuscadorService, BuscadorFuzzyService>();
 
         AddEmail(services, configuration, environment);
@@ -210,6 +211,7 @@ public static class DependencyInjection
     {
         var presidioUrl = configuration["PresidioApi:BaseUrl"] ?? throw new InvalidOperationException("CRITICAL: Presidio URL (PresidioApi:BaseUrl) is not configured.");
         client.BaseAddress = new Uri(presidioUrl);
+        client.Timeout = TimeSpan.FromSeconds(60);
 
         // Optional shared secret checked by Presidio when PRESIDIO_INTERNAL_KEY is set on its side
         var presidioKey = configuration["PresidioApi:InternalKey"];

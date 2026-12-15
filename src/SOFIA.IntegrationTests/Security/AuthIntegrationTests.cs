@@ -281,7 +281,7 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
         DbContext.ChangeTracker.Clear();
         var antes = Factory.EmailSender.Messages.Count;
 
-        var result = await Sender.Send(new ForgotPasswordCommand($"{usuario}@sofia.test"));
+        var result = await Sender.Send(new SendPasswordRecoveryCommand($"{usuario}@sofia.test"));
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = Factory.EmailSender.Messages.Count.Should().Be(antes);
@@ -294,10 +294,28 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
     {
         var (usuario, _) = await RegistrarEmpresaAnonimaAsync();
 
-        var result = await Sender.Send(new ForgotPasswordCommand($"{usuario}@sofia.test"));
+        var result = await Sender.Send(new SendPasswordRecoveryCommand($"{usuario}@sofia.test"));
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = Factory.EmailSender.Messages.Should().ContainSingle(m => m.To == $"{usuario}@sofia.test");
+    }
+
+    [Fact]
+    public async Task ForgotPassword_ShouldAnswerAtOnceAndEmailThroughTheBackgroundWorker_WhenCalledOverHttp()
+    {
+        var (usuario, _) = await RegistrarEmpresaAnonimaAsync();
+        var email = $"{usuario}@sofia.test";
+
+        var response = await Factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }).PostAsJsonAsync("/api/v1/auth/forgot-password", new { email });
+
+        _ = response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!Factory.EmailSender.Messages.Any(m => m.To == email) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+        }
+
+        _ = Factory.EmailSender.Messages.Should().ContainSingle(m => m.To == email);
     }
 
     [Fact]
@@ -325,7 +343,7 @@ public class AuthIntegrationTests(SofiaWebAppFactory factory) : BaseIntegrationT
         _ = await DbContext.Empleados.IgnoreQueryFilters().Where(e => e.Id == empleadoId).ExecuteUpdateAsync(s => s.SetProperty(e => e.Email, email));
         DbContext.ChangeTracker.Clear();
 
-        var forgot = await Sender.Send(new ForgotPasswordCommand(email));
+        var forgot = await Sender.Send(new SendPasswordRecoveryCommand(email));
         _ = forgot.IsSuccess.Should().BeTrue();
 
         var message = Factory.EmailSender.Messages.Should().ContainSingle(m => m.To == email).Subject;

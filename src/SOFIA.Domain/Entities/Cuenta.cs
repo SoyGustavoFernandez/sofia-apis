@@ -105,12 +105,18 @@ public sealed class Cuenta : BaseEntity
 
     public void ForcePasswordChange() => RequiereCambioClave = true;
 
+    public static readonly TimeSpan RecoveryTokenLifetime = TimeSpan.FromHours(1);
+
     // Only the token's hash is stored, so a database leak does not expose usable recovery tokens
     public void GenerateRecoveryToken(string tokenHash)
     {
         RecoveryToken = tokenHash;
-        RecoveryTokenExpiry = DateTimeOffset.UtcNow.AddHours(1);
+        RecoveryTokenExpiry = DateTimeOffset.UtcNow.Add(RecoveryTokenLifetime);
     }
+
+    // True when a recovery token was issued less than the given time ago and has not been used yet
+    public bool RecoveryTokenIssuedWithin(TimeSpan window) =>
+        RecoveryTokenExpiry is { } expiry && expiry > DateTimeOffset.UtcNow.Add(RecoveryTokenLifetime - window);
 
     public Result ResetPassword(string tokenHash, string newPasswordHash)
     {

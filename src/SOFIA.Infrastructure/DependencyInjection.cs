@@ -145,6 +145,9 @@ public static class DependencyInjection
         _ = services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         _ = services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
         _ = services.AddHostedService<OutboxProcessor>();
+        _ = services.AddSingleton<PasswordRecoveryQueue>();
+        _ = services.AddSingleton<IPasswordRecoveryQueue>(sp => sp.GetRequiredService<PasswordRecoveryQueue>());
+        _ = services.AddHostedService<PasswordRecoveryWorker>();
 
         // AI and Privacy Services
         _ = services.AddHttpClient<IPrivacyService, PresidioPrivacyService>(client => ConfigurePresidioClient(client, configuration));

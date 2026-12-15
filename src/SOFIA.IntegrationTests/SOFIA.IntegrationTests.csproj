@@ -32,6 +32,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SOFIA.API\SOFIA.API.csproj" />
     <ProjectReference Include="..\SOFIA.Application\SOFIA.Application.csproj" />
+    <ProjectReference Include="..\SOFIA.DbUp\SOFIA.DbUp.csproj" />
     <ProjectReference Include="..\SOFIA.Domain\SOFIA.Domain.csproj" />
     <ProjectReference Include="..\SOFIA.Infrastructure\SOFIA.Infrastructure.csproj" />
   </ItemGroup>

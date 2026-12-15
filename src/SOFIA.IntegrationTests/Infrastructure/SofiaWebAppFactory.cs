@@ -24,6 +24,8 @@ public class SofiaWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         .WithPassword(_testDbPassword)
         .Build();
 
+    public string ConnectionString => _dbContainer.GetConnectionString();
+
     public TestCurrentUser CurrentUser { get; } = new();
 
     public CapturingEmailSender EmailSender { get; } = new();

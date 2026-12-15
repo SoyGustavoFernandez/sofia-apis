@@ -35,7 +35,7 @@ public class UpdateSucursalCommandHandler(IApplicationDbContext context) : IRequ
         if (request.GerenteId is { } gerenteId && entity.Gerente_ID != gerenteId
             && !await context.Empleados.AnyAsync(e => e.Id == gerenteId, cancellationToken))
         {
-            return Result.Failure(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
+            return Result.Failure(Error.NotFound("Empleado.NotFound", "The specified employee does not exist."), 404);
         }
 
         // One manager per branch: the database also enforces it with a unique index

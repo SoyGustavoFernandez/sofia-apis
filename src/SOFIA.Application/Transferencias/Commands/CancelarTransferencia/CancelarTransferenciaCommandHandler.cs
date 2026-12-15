@@ -20,7 +20,7 @@ public class CancelarTransferenciaCommandHandler(
 
         if (transferencia == null)
         {
-            return Result.Failure(Error.NotFound("Transferencia.NotFound", $"La transferencia con ID {request.Id} no existe."), 404);
+            return Result.Failure(Error.NotFound("Transferencia.NotFound", $"The transfer with ID {request.Id} does not exist."), 404);
         }
 
         var sucursalResult = currentUser.GetSucursalId();

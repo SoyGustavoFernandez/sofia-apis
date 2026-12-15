@@ -53,7 +53,7 @@ public static class VentaDetalleFactory
 
             if (inventario == null)
             {
-                return Result.Failure<DetallesVentaConstruidos>(Error.NotFound("Venta.Lote", $"El lote {detailDto.LoteId} no existe en esta sucursal."));
+                return Result.Failure<DetallesVentaConstruidos>(Error.NotFound("Venta.Lote", $"Lot {detailDto.LoteId} does not exist in this branch."));
             }
 
             var precioResult = await ResolvePrecioAsync(context, detailDto, productoResult.Value!, cancellationToken);
@@ -66,7 +66,7 @@ public static class VentaDetalleFactory
 
             if (inventario.CantidadFisica < precio.CantidadBase)
             {
-                return Result.Failure<DetallesVentaConstruidos>(Error.Validation("Venta.Stock", $"Stock insuficiente para el lote {detailDto.LoteId}. Disponible: {inventario.CantidadFisica}"));
+                return Result.Failure<DetallesVentaConstruidos>(Error.Validation("Venta.Stock", $"Insufficient stock for lot {detailDto.LoteId}. Available: {inventario.CantidadFisica}"));
             }
 
             if (!await ReservasInventario.PermiteVentaAsync(context, sucursalId, productoResult.Value!.ProductoId, precio.CantidadBase, ahora, cancellationToken, detailDto.LoteId, inventario.CantidadFisica))
@@ -157,7 +157,7 @@ public static class VentaDetalleFactory
     {
         if (!condiciones.TryGetValue(detalle.LoteId, out var condicion))
         {
-            return Result.Failure<bool>(Error.NotFound("Venta.Lote", $"El lote {detalle.LoteId} no existe en esta sucursal."));
+            return Result.Failure<bool>(Error.NotFound("Venta.Lote", $"Lot {detalle.LoteId} does not exist in this branch."));
         }
 
         if (detalle.RecetaId is null)
@@ -212,7 +212,7 @@ public static class VentaDetalleFactory
 
         if (lote is null)
         {
-            return Result.Failure<ProductoVendible>(Error.NotFound("Venta.Lote", $"El lote {detailDto.LoteId} no existe en esta sucursal."));
+            return Result.Failure<ProductoVendible>(Error.NotFound("Venta.Lote", $"Lot {detailDto.LoteId} does not exist in this branch."));
         }
 
         if (lote.EstaVencido(ahora))
@@ -227,7 +227,7 @@ public static class VentaDetalleFactory
 
         if (producto is null)
         {
-            return Result.Failure<ProductoVendible>(Error.NotFound("Venta.Lote", $"El lote {detailDto.LoteId} no existe en esta sucursal."));
+            return Result.Failure<ProductoVendible>(Error.NotFound("Venta.Lote", $"Lot {detailDto.LoteId} does not exist in this branch."));
         }
 
         var recetaResult = await ResolveRecetaAsync(context, detailDto.RecetaId, producto.CondicionVenta, politica, recetas, cancellationToken);
@@ -260,7 +260,7 @@ public static class VentaDetalleFactory
 
         if (presentacion == null)
         {
-            return Result.Failure<PrecioLinea>(Error.NotFound("Venta.Presentacion", $"La presentacion de venta {detailDto.PresentacionVentaId.Value} no existe."));
+            return Result.Failure<PrecioLinea>(Error.NotFound("Venta.Presentacion", $"Sale presentation {detailDto.PresentacionVentaId.Value} does not exist."));
         }
 
         if (presentacion.ProductoId != producto.ProductoId)

@@ -17,13 +17,13 @@ public class UpdateCuentaCommandHandler(IApplicationDbContext context, ICurrentU
 
         if (cuenta is null)
         {
-            return Result.Failure(Error.NotFound("Cuenta.NotFound", "La cuenta especificada no existe."), 404);
+            return Result.Failure(Error.NotFound("Cuenta.NotFound", "The specified account does not exist."), 404);
         }
 
         // Otherwise a non-admin could deactivate the owner's account and lock them out
         if (cuenta.EsAdmin && !currentUser.IsInRole(Rol.AdminRoleName))
         {
-            return Result.Failure(Error.Forbidden("Cuenta.AdminProtegida", "Solo un administrador puede modificar o eliminar la cuenta de un administrador."), 403);
+            return Result.Failure(Error.Forbidden("Cuenta.AdminProtegida", "Only an administrator can modify or delete an administrator account."), 403);
         }
 
         if (request.CuentaActiva.HasValue && cuenta.CuentaActiva != request.CuentaActiva.Value)

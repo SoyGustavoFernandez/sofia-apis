@@ -16,7 +16,7 @@ public class AssignRolToUserCommandHandler(IApplicationDbContext context, ICurre
 
         if (cuenta is null)
         {
-            return Result.Failure(Error.NotFound("Auth.CuentaNotFound", "La cuenta no existe."), 404);
+            return Result.Failure(Error.NotFound("Auth.CuentaNotFound", "The account does not exist."), 404);
         }
 
         // Nobody can change their own roles, otherwise any role manager could promote themselves
@@ -30,12 +30,12 @@ public class AssignRolToUserCommandHandler(IApplicationDbContext context, ICurre
 
         if (rol is null)
         {
-            return Result.Failure(Error.NotFound("Rol.NotFound", "El rol no existe."), 404);
+            return Result.Failure(Error.NotFound("Rol.NotFound", "The role does not exist."), 404);
         }
 
         if (rol.EsAdmin && !currentUser.IsInRole(Rol.AdminRoleName))
         {
-            return Result.Failure(Error.Forbidden("Rol.AdminReservado", "Solo un administrador puede asignar o quitar el rol Admin."), 403);
+            return Result.Failure(Error.Forbidden("Rol.AdminReservado", "Only an administrator can assign or remove the Admin role."), 403);
         }
 
         cuenta.AddRol(rol);

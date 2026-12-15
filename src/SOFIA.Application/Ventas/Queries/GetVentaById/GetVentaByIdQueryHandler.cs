@@ -47,7 +47,7 @@ public class GetVentaByIdQueryHandler(
 
         if (venta == null)
         {
-            return Result.Failure<VentaConDetalleDto>(Error.NotFound("Venta.NotFound", $"No se encontró la venta con ID {request.Id}"), 404);
+            return Result.Failure<VentaConDetalleDto>(Error.NotFound("Venta.NotFound", $"Sale with ID {request.Id} was not found."), 404);
         }
 
         if (venta.SucursalId != sucursalId)

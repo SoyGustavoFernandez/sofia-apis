@@ -51,7 +51,7 @@ public class CreateSucursalCommandHandler(IApplicationDbContext context, ICurren
         // Tenant-filtered lookup: an employee of another company must not be stored as manager
         if (request.GerenteId is { } gerenteId && !await context.Empleados.AnyAsync(e => e.Id == gerenteId, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "The specified employee does not exist."), 404);
         }
 
         // One manager per branch: the database also enforces it with a unique index

@@ -26,7 +26,7 @@ public class RegisterAccountCommandHandler(
 
         if (!empleadoExists)
         {
-            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "The specified employee does not exist."), 404);
         }
 
         if (cuentaExists)

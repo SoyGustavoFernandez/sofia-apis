@@ -189,7 +189,7 @@ public sealed class Transferencia : BaseEntity
     {
         if (EstadoAl(DateTimeOffset.UtcNow) is not (EstadoLogistico.Iniciada or EstadoLogistico.Aprobada))
         {
-            return Result.Failure(Error.Validation("Transferencia.EstadoLogistico", $"No se puede cancelar una transferencia en estado {EstadoLogistico}."));
+            return Result.Failure(Error.Validation("Transferencia.EstadoLogistico", $"A transfer in state {EstadoLogistico} cannot be cancelled."));
         }
 
         if (SucursalIniciadoraId.HasValue && (string.IsNullOrWhiteSpace(motivo) || motivo.Trim().Length > 500))

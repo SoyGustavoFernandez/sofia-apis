@@ -114,7 +114,7 @@ public class DespacharTransferenciaCommandHandler(
 
             if (inventario == null || inventario.CantidadFisica < detalle.CantidadEnviada)
             {
-                return Result.Failure(Error.Validation("Transferencia.StockInsuficiente", $"Stock insuficiente para despachar el lote {detalle.LoteId}. Disponible: {inventario?.CantidadFisica ?? 0}"));
+                return Result.Failure(Error.Validation("Transferencia.StockInsuficiente", $"Insufficient stock to dispatch lot {detalle.LoteId}. Available: {inventario?.CantidadFisica ?? 0}"));
             }
 
             // Deduct stock

@@ -12,7 +12,7 @@ public class GenerarActaDestruccionCommandHandler(IApplicationDbContext dbContex
         // The regent may differ from who records the act, but must belong to the same company
         if (!await dbContext.Empleados.AnyAsync(e => e.Id == request.RegenteResponsableId, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "The specified employee does not exist."), 404);
         }
 
         var createResult = Domain.Entities.DigemidActaDestruccion.Create(request.NumeroResolucionInterna, request.EmpresaResiduosBiocontaminados, request.ManifiestoTransporteDoc, request.FechaEjecucion, request.RegenteResponsableId, request.RutaActaFirmadaPdf);

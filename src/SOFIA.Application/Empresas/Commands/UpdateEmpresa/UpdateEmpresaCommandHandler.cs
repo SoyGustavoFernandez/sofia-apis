@@ -18,7 +18,7 @@ public class UpdateEmpresaCommandHandler(IApplicationDbContext context)
 
         if (empresa is null)
         {
-            return Result.Failure(Error.NotFound("Empresa.NotFound", "La empresa no existe."), 404);
+            return Result.Failure(Error.NotFound("Empresa.NotFound", "The company does not exist."), 404);
         }
 
         if (request.RUC is not null)

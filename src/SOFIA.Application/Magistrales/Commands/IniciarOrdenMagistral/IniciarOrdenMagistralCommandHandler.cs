@@ -35,7 +35,7 @@ public class IniciarOrdenMagistralCommandHandler(IApplicationDbContext dbContext
         if (request.RecetaId is { } recetaId
             && !await dbContext.Recetas.AnyAsync(r => r.Id == recetaId, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.NotFound("RecetaMedica.NotFound", "Receta médica not found."), 404);
+            return Result.Failure<Guid>(Error.NotFound("RecetaMedica.NotFound", "Medical prescription not found."), 404);
         }
 
         // 1. Create production order
@@ -128,11 +128,11 @@ public class IniciarOrdenMagistralCommandHandler(IApplicationDbContext dbContext
     {
         if (inventario.Lote is null || inventario.Lote.EstaVencido(ahora))
         {
-            return Result.Failure(Error.Validation("Magistral.Insumo.LoteVencido", $"El lote del inventario {dto.InventarioSucursalId} está vencido y no puede usarse como insumo."));
+            return Result.Failure(Error.Validation("Magistral.Insumo.LoteVencido", $"The inventory lot {dto.InventarioSucursalId} is expired and cannot be used as an ingredient."));
         }
 
         return inventario.CantidadFisica < dto.CantidadConsumida
-            ? Result.Failure(Error.Validation("Inventario.StockInsuficiente", $"Stock insuficiente para el inventario {dto.InventarioSucursalId}. Stock actual: {inventario.CantidadFisica}"))
+            ? Result.Failure(Error.Validation("Inventario.StockInsuficiente", $"Insufficient stock for inventory {dto.InventarioSucursalId}. Current stock: {inventario.CantidadFisica}"))
             : Result.Success();
     }
 }

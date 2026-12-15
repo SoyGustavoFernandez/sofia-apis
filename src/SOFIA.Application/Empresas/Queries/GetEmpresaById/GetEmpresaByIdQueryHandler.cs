@@ -17,7 +17,7 @@ public class GetEmpresaByIdQueryHandler(IApplicationDbContext context, ICurrentU
             .FirstOrDefaultAsync(e => e.Id == request.Id && !e.IsDeleted, cancellationToken);
 
         return empresa is null
-            ? Result.Failure<EmpresaDto>(Error.NotFound("Empresa.NotFound", "La empresa no existe."), 404)
+            ? Result.Failure<EmpresaDto>(Error.NotFound("Empresa.NotFound", "The company does not exist."), 404)
             : Result.Success(new EmpresaDto(
                 empresa.Id,
                 empresa.Nombre,

@@ -17,12 +17,12 @@ public class DeleteCuentaCommandHandler(IApplicationDbContext context, ICurrentU
 
         if (cuenta is null)
         {
-            return Result.Failure(Error.NotFound("Cuenta.NotFound", "La cuenta especificada no existe."), 404);
+            return Result.Failure(Error.NotFound("Cuenta.NotFound", "The specified account does not exist."), 404);
         }
 
         if (cuenta.EsAdmin && !currentUser.IsInRole(Rol.AdminRoleName))
         {
-            return Result.Failure(Error.Forbidden("Cuenta.AdminProtegida", "Solo un administrador puede modificar o eliminar la cuenta de un administrador."), 403);
+            return Result.Failure(Error.Forbidden("Cuenta.AdminProtegida", "Only an administrator can modify or delete an administrator account."), 403);
         }
 
         _ = context.Cuentas.Remove(cuenta);

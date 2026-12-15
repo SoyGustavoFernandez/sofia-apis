@@ -16,7 +16,7 @@ public class DeleteRolCommandHandler(IApplicationDbContext context, ICurrentUser
 
         if (rol is null)
         {
-            return Result.Failure(Error.NotFound("Rol.NotFound", "El rol especificado no existe."), 404);
+            return Result.Failure(Error.NotFound("Rol.NotFound", "The specified role does not exist."), 404);
         }
 
         // Nobody could assign a recreated Admin role, so the company would lose full access for good
@@ -27,7 +27,7 @@ public class DeleteRolCommandHandler(IApplicationDbContext context, ICurrentUser
 
         if (rol.Cuentas.Any(c => !c.IsDeleted))
         {
-            return Result.Failure(Error.Conflict("Rol.InUse", "No se puede eliminar un rol que tiene usuarios activos vinculados."));
+            return Result.Failure(Error.Conflict("Rol.InUse", "A role with active linked users cannot be deleted."));
         }
 
         _ = context.Roles.Remove(rol);

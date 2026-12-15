@@ -16,7 +16,7 @@ public class SetRolSucursalesCommandHandler(IApplicationDbContext context)
 
         if (!rolExists)
         {
-            return Result.Failure(Error.NotFound("Rol.NotFound", "El rol no existe."), 404);
+            return Result.Failure(Error.NotFound("Rol.NotFound", "The role does not exist."), 404);
         }
 
         // RolSucursal has no tenant filter, so every branch must be checked against the tenant-filtered set
@@ -24,7 +24,7 @@ public class SetRolSucursalesCommandHandler(IApplicationDbContext context)
         var foundCount = await context.Sucursales.CountAsync(s => sucursalIds.Contains(s.Id), cancellationToken);
         if (foundCount != sucursalIds.Count)
         {
-            return Result.Failure(Error.NotFound("Sucursal.NotFound", "La sucursal no existe."), 404);
+            return Result.Failure(Error.NotFound("Sucursal.NotFound", "The branch does not exist."), 404);
         }
 
         var existing = await context.RolesSucursales

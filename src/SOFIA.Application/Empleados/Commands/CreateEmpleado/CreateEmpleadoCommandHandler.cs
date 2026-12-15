@@ -15,7 +15,7 @@ public class CreateEmpleadoCommandHandler(IApplicationDbContext context, ICurren
         var sucursalExists = await context.Sucursales.AnyAsync(s => s.Id == request.Sucursal_Base_ID, cancellationToken);
         if (!sucursalExists)
         {
-            return Result.Failure<Guid>(Error.NotFound("Sucursal.NotFound", "La sucursal no existe."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Sucursal.NotFound", "The branch does not exist."), 404);
         }
 
         var tenantId = Guid.TryParse(currentUser.EmpresaId, out var id) ? id : (Guid?)null;

@@ -56,5 +56,5 @@ public class AperturarCajaCommandHandler(IApplicationDbContext dbContext, ICurre
     }
 
     private static Result<Guid> YaAbierta() =>
-        Result.Failure<Guid>(Error.Conflict("PosSesionCaja.YaAbierta", "Ya tienes una caja abierta. Ciérrala antes de abrir otra."), 409);
+        Result.Failure<Guid>(Error.Conflict("PosSesionCaja.YaAbierta", "You already have an open cash register. Close it before opening another."), 409);
 }

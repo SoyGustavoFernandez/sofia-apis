@@ -24,7 +24,7 @@ public class ExtenderPruebaEmpresaCommandHandler(IApplicationDbContext context, 
 
         if (empresa is null)
         {
-            return Result.Failure(Error.NotFound("Empresa.NotFound", "La empresa no existe."), 404);
+            return Result.Failure(Error.NotFound("Empresa.NotFound", "The company does not exist."), 404);
         }
 
         var result = empresa.ExtenderTrial(request.FechaVencimiento);

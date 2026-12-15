@@ -33,7 +33,7 @@ public class UpdateEmpleadoCommandHandler(IApplicationDbContext context, ICurren
             var sucursalExists = await context.Sucursales.AnyAsync(s => s.Id == request.Sucursal_Base_ID, cancellationToken);
             if (!sucursalExists)
             {
-                return Result.Failure(Error.NotFound("Sucursal.NotFound", "La sucursal no existe."), 404);
+                return Result.Failure(Error.NotFound("Sucursal.NotFound", "The branch does not exist."), 404);
             }
         }
 

@@ -19,7 +19,7 @@ public class RegistrarInmunizacionCommandHandler(IApplicationDbContext dbContext
 
         if (!await dbContext.Empleados.AnyAsync(e => e.Id == request.ProfesionalAdmnId, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "The specified employee does not exist."), 404);
         }
 
         if (!await dbContext.Medicamentos.AnyAsync(m => m.Id == request.ProductoId, cancellationToken))

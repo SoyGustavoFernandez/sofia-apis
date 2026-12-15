@@ -16,7 +16,7 @@ public class RemoveRolFromUserCommandHandler(IApplicationDbContext context, ICur
 
         if (cuenta is null)
         {
-            return Result.Failure(Error.NotFound("Auth.CuentaNotFound", "La cuenta no existe."), 404);
+            return Result.Failure(Error.NotFound("Auth.CuentaNotFound", "The account does not exist."), 404);
         }
 
         if (cuenta.EmpleadoId.ToString() == currentUser.Id)
@@ -33,7 +33,7 @@ public class RemoveRolFromUserCommandHandler(IApplicationDbContext context, ICur
         // Only an Admin can demote another Admin; with self-removal blocked, the acting Admin always remains
         if (rol.EsAdmin && !currentUser.IsInRole(Rol.AdminRoleName))
         {
-            return Result.Failure(Error.Forbidden("Rol.AdminReservado", "Solo un administrador puede asignar o quitar el rol Admin."), 403);
+            return Result.Failure(Error.Forbidden("Rol.AdminReservado", "Only an administrator can assign or remove the Admin role."), 403);
         }
 
         cuenta.RemoveRol(request.RolId);

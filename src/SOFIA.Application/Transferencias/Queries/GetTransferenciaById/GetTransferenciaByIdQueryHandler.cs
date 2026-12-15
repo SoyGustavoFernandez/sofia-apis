@@ -32,7 +32,7 @@ public class GetTransferenciaByIdQueryHandler(
 
         if (entity == null)
         {
-            return Result.Failure<TransferenciaDto>(Error.NotFound("Transferencia.NotFound", $"La transferencia con ID {request.Id} no existe."), 404);
+            return Result.Failure<TransferenciaDto>(Error.NotFound("Transferencia.NotFound", $"The transfer with ID {request.Id} does not exist."), 404);
         }
 
         // Verify the transfer belongs to the user's branch (origin or destination)

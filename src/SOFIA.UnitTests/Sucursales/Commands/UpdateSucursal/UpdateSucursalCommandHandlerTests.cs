@@ -47,6 +47,20 @@ public class UpdateSucursalCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnConflictAndNotChange_WhenTheNewGerenteManagesAnotherBranch()
+    {
+        var gerente = Empleado.Create(Guid.NewGuid(), "Ana", "Perez", "Gomez").Value!;
+        _ = _dbContextMock.Setup(c => c.Empleados).Returns(new List<Empleado> { gerente }.BuildMockDbSet().Object);
+        _existentes.Add(Sucursal.Create("Otra", "Av. Dos 456", "K-002", gerente.Id).Value!);
+
+        var result = await _handler.Handle(new UpdateSucursalCommand { Id = _entity.Id, Nombre = "Sede", DireccionFisica = "Av. Uno 123", NumeroLicencia = "K-001", GerenteId = gerente.Id }, CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Sucursal.Gerente.Duplicado");
+        _ = _entity.Gerente_ID.Should().BeNull();
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_ShouldSave_WhenNewGerenteExistsInTheTenant()
     {
         var gerente = Empleado.Create(Guid.NewGuid(), "Ana", "Perez", "Gomez").Value!;

@@ -54,6 +54,12 @@ public class CreateSucursalCommandHandler(IApplicationDbContext context, ICurren
             return Result.Failure<Guid>(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
         }
 
+        // One manager per branch: the database also enforces it with a unique index
+        if (request.GerenteId is { } managerId && await context.Sucursales.AnyAsync(s => s.Gerente_ID == managerId && !s.IsDeleted, cancellationToken))
+        {
+            return Result.Failure<Guid>(Error.Conflict("Sucursal.Gerente.Duplicado", "This employee already manages another branch."), 409);
+        }
+
         _ = context.Sucursales.Add(result.Value);
         _ = await context.SaveChangesAsync(cancellationToken);
 

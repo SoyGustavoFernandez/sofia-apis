@@ -38,6 +38,13 @@ public class UpdateSucursalCommandHandler(IApplicationDbContext context) : IRequ
             return Result.Failure(Error.NotFound("Empleado.NotFound", "El empleado especificado no existe."), 404);
         }
 
+        // One manager per branch: the database also enforces it with a unique index
+        if (request.GerenteId is { } managerId && entity.Gerente_ID != managerId
+            && await context.Sucursales.AnyAsync(s => s.Id != entity.Id && s.Gerente_ID == managerId && !s.IsDeleted, cancellationToken))
+        {
+            return Result.Failure(Error.Conflict("Sucursal.Gerente.Duplicado", "This employee already manages another branch."), 409);
+        }
+
         var result = entity.Update(
             request.Nombre,
             request.DireccionFisica,

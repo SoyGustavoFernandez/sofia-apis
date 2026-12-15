@@ -29,6 +29,17 @@ jobs:
       - name: Build
         run: dotnet build SOFIA.Solution.slnx --no-restore --configuration Release
 
+      # Local runs read these from user-secrets; CI gets throwaway values for the disposable container and the test host
+      - name: Generate the test secrets
+        run: |
+          password="It-$(openssl rand -hex 16)-aA1"
+          echo "::add-mask::$password"
+          printf '%s=%s\n' SOFIA_TEST_DB_PASSWORD "$password" >> "$GITHUB_ENV"
+          jwt_key=$(openssl rand -hex 32)
+          echo "::add-mask::$jwt_key"
+          printf '%s=%s\n' Jwt__SecretKey "$jwt_key" >> "$GITHUB_ENV"
+          printf '%s=%s\n' PresidioApi__BaseUrl http://localhost:8000 >> "$GITHUB_ENV"
+
       # The runner ships with Docker, which the tests use to start SQL Server
       - name: Run integration tests
         run: dotnet test src/SOFIA.IntegrationTests/SOFIA.IntegrationTests.csproj --no-build --configuration Release

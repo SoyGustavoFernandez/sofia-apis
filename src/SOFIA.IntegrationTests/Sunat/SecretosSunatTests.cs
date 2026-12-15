@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 using SOFIA.Application.Sunat;
 using SOFIA.Infrastructure.Sunat;
@@ -26,7 +27,7 @@ public class SecretosSunatTests
 
         var encrypted = secrets.Cifrar(secret, Company, purpose).Value;
 
-        _ = encrypted.Should().StartWith("v1.").And.NotContain(secret);
+        _ = encrypted.Should().StartWith("v2.").And.NotContain(secret);
         _ = secrets.Descifrar(encrypted, Company, purpose).Value.Should().Be(secret);
     }
 
@@ -65,10 +66,12 @@ public class SecretosSunatTests
     public void Descifrar_TamperedByte_Fails(int position)
     {
         var secrets = Build();
-        var data = Convert.FromBase64String(secrets.Cifrar(NewSecret(), Company, PropositoSecretoSunat.ApiKey).Value![3..]);
+        var encrypted = secrets.Cifrar(NewSecret(), Company, PropositoSecretoSunat.ApiKey).Value!;
+        var prefix = encrypted[..(encrypted.LastIndexOf('.') + 1)];
+        var data = Convert.FromBase64String(encrypted[prefix.Length..]);
         data[position < 0 ? data.Length - 1 : position] ^= 1;
 
-        var result = secrets.Descifrar("v1." + Convert.ToBase64String(data), Company, PropositoSecretoSunat.ApiKey);
+        var result = secrets.Descifrar(prefix + Convert.ToBase64String(data), Company, PropositoSecretoSunat.ApiKey);
 
         _ = result.Error.Code.Should().Be("Sunat.Secreto.Invalido");
     }
@@ -81,6 +84,58 @@ public class SecretosSunatTests
     [InlineData("v1.AAAA")]
     public void Descifrar_Garbage_Fails(string value) =>
         Build().Descifrar(value, Company, PropositoSecretoSunat.ApiKey).Error.Code.Should().Be("Sunat.Secreto.Invalido");
+
+    private static SecretosSunat BuildRotated(byte[] current, params byte[][] previous) => new(Options.Create(new SunatBillingOptions
+    {
+        EncryptionKey = Convert.ToBase64String(current),
+        PreviousEncryptionKeys = [.. previous.Select(Convert.ToBase64String)]
+    }));
+
+    private static string LegacyV1(byte[] key, string secret)
+    {
+        var plain = Encoding.UTF8.GetBytes(secret);
+        var data = new byte[12 + plain.Length + 16];
+        RandomNumberGenerator.Fill(data.AsSpan(0, 12));
+        using var aes = new AesGcm(key, 16);
+        aes.Encrypt(data.AsSpan(0, 12), plain, data.AsSpan(12, plain.Length), data.AsSpan(12 + plain.Length), Encoding.UTF8.GetBytes($"sofia.sunat.v1|{Company:D}|{PropositoSecretoSunat.ApiKey}"));
+        return "v1." + Convert.ToBase64String(data);
+    }
+
+    [Fact]
+    public void Descifrar_SecretSavedBeforeARotation_StillReadsWithThePreviousKey()
+    {
+        var oldKey = RandomNumberGenerator.GetBytes(32);
+        var newKey = RandomNumberGenerator.GetBytes(32);
+        var secret = NewSecret();
+        var saved = BuildRotated(oldKey).Cifrar(secret, Company, PropositoSecretoSunat.ApiKey).Value!;
+
+        var afterRotation = BuildRotated(newKey, oldKey);
+
+        _ = afterRotation.Descifrar(saved, Company, PropositoSecretoSunat.ApiKey).Value.Should().Be(secret);
+        _ = afterRotation.Cifrar(secret, Company, PropositoSecretoSunat.ApiKey).Value.Should().Contain($".{SunatBillingOptions.KeyIdOf(newKey)}.", "new secrets use the current key");
+    }
+
+    [Fact]
+    public void Descifrar_SecretOfARetiredKeyThatWasNotKept_Fails()
+    {
+        var oldKey = RandomNumberGenerator.GetBytes(32);
+        var saved = BuildRotated(oldKey).Cifrar(NewSecret(), Company, PropositoSecretoSunat.ApiKey).Value!;
+
+        var result = BuildRotated(RandomNumberGenerator.GetBytes(32)).Descifrar(saved, Company, PropositoSecretoSunat.ApiKey);
+
+        _ = result.Error.Code.Should().Be("Sunat.Secreto.Invalido");
+    }
+
+    [Fact]
+    public void Descifrar_LegacyV1Secret_ReadsWithTheCurrentOrAPreviousKey()
+    {
+        var oldKey = RandomNumberGenerator.GetBytes(32);
+        var secret = NewSecret();
+        var legacy = LegacyV1(oldKey, secret);
+
+        _ = BuildRotated(oldKey).Descifrar(legacy, Company, PropositoSecretoSunat.ApiKey).Value.Should().Be(secret);
+        _ = BuildRotated(RandomNumberGenerator.GetBytes(32), oldKey).Descifrar(legacy, Company, PropositoSecretoSunat.ApiKey).Value.Should().Be(secret);
+    }
 
     [Fact]
     public void Cifrar_WithoutKey_Fails()

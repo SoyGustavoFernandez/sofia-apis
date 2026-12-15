@@ -264,13 +264,13 @@ public class SunatEndpointsIntegrationTests(SunatWebAppFactory factory) : SunatI
         _ = guardada.StatusCode.Should().Be(HttpStatusCode.NoContent);
         _ = leida.StatusCode.Should().Be(HttpStatusCode.OK);
         var texto = await leida.Content.ReadAsStringAsync();
-        _ = texto.Should().NotContain(apiKey).And.NotContain(secreto).And.NotContain("v1.");
+        _ = texto.Should().NotContain(apiKey).And.NotContain(secreto).And.NotContain("v1.").And.NotContain("v2.");
         var config = (await leida.Content.ReadFromJsonAsync<ConfiguracionSunatDto>())!;
         _ = config.Should().BeEquivalentTo(new ConfiguracionSunatDto(cliente.EmpresaId, true, true, config.DesdeUtc, true, true, true, $"/api/v1/webhooks/sunat/{cliente.EmpresaId}"));
         _ = config.DesdeUtc.Should().BeCloseTo(desde, TimeSpan.FromSeconds(1));
         var guardado = await DbContext.SUNATConfiguraciones.IgnoreQueryFilters().AsNoTracking().SingleAsync(c => c.TenantId == cliente.EmpresaId);
-        _ = guardado.ApiKeyCifrada.Should().StartWith("v1.").And.NotContain(apiKey);
-        _ = guardado.WebhookSecretCifrado.Should().StartWith("v1.").And.NotContain(secreto);
+        _ = guardado.ApiKeyCifrada.Should().StartWith("v2.").And.NotContain(apiKey);
+        _ = guardado.WebhookSecretCifrado.Should().StartWith("v2.").And.NotContain(secreto);
         _ = sinSecretos.StatusCode.Should().Be(HttpStatusCode.NoContent);
         _ = actualizada!.Habilitado.Should().BeFalse();
         _ = actualizada.TieneApiKey.Should().BeTrue(because: "a null key keeps the stored one");

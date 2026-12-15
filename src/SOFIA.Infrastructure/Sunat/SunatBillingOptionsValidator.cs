@@ -23,6 +23,11 @@ public sealed class SunatBillingOptionsValidator(bool allowHttp) : IValidateOpti
             errors.Add("CRITICAL: SunatBilling:EncryptionKey must be the base64 of 32 bytes when SunatBilling:BaseUrl is set.");
         }
 
+        if (!options.AllPreviousKeysAreValid())
+        {
+            errors.Add("CRITICAL: every SunatBilling:PreviousEncryptionKeys entry must be the base64 of 32 bytes.");
+        }
+
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 }

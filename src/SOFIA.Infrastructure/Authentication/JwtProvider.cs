@@ -5,7 +5,6 @@ using SOFIA.Application.Security;
 using SOFIA.Domain.Entities;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 
 namespace SOFIA.Infrastructure.Authentication;
 
@@ -51,8 +50,7 @@ public class JwtProvider(IOptions<JwtOptions> options) : IJwtProvider
             claims.Add(new(ClaimTypes.Role, rol.NombreRol));
         }
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var creds = new SigningCredentials(_options.SigningKey(), SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
             _options.Issuer,

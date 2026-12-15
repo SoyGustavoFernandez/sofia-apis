@@ -40,12 +40,10 @@ _ = builder.Services.AddCors(options =>
 {
     options.AddPolicy("SofiaCorsPolicy", policy =>
     {
+        string[] origins;
         if (builder.Environment.IsDevelopment())
         {
-            _ = policy.WithOrigins("http://localhost:4200", "https://localhost:4200")
-                      .AllowAnyMethod()
-                      .AllowAnyHeader()
-                      .AllowCredentials();
+            origins = ["http://localhost:4200", "https://localhost:4200"];
         }
         else
         {
@@ -54,11 +52,14 @@ _ = builder.Services.AddCors(options =>
                 throw new InvalidOperationException("CRITICAL: 'AllowedOrigins' is not configured for the production environment.");
             }
 
-            _ = policy.WithOrigins(allowedOrigins)
-                      .AllowAnyMethod()
-                      .AllowAnyHeader()
-                      .AllowCredentials();
+            origins = allowedOrigins;
         }
+
+        // Only what the SPA really sends: the credentials-bearing policy must not accept arbitrary methods or headers
+        _ = policy.WithOrigins(origins)
+                  .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+                  .WithHeaders("Authorization", "Content-Type", "Accept", RequireCsrfHeaderAttribute.HeaderName)
+                  .AllowCredentials();
     });
 });
 

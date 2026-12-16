@@ -20,6 +20,15 @@ public class AnalizarRecetaQueryHandler(
 
     public async Task<Result<List<ItemSugeridoDto>>> Handle(AnalizarRecetaQuery request, CancellationToken cancellationToken)
     {
+        // Checked before anything leaves the system
+        var activo = Guid.TryParse(currentUser.EmpresaId, out var empresaId)
+            && await dbContext.Empresas.AnyAsync(e => e.Id == empresaId && e.AnalisisRecetaIaActivadoEn != null, cancellationToken);
+        if (!activo)
+        {
+            return Result.Failure<List<ItemSugeridoDto>>(
+                Error.Conflict("Receta.AnalisisIa.NoActivado", "AI prescription reading is not enabled for this company."), 409);
+        }
+
         _sucursalId = Guid.TryParse(currentUser.SucursalId, out var sid) ? sid : null;
 
         var medicamentosInterpretados = await recetaAnalyzer.InterpretarRecetaAsync(

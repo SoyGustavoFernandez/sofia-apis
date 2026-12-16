@@ -40,6 +40,8 @@ public static class AuditEventos
     public const string Logout = "LOGOUT";
     public const string SesionReuso = "SESION_REUSO";
     public const string EmpresaRegistrar = "EMPRESA_REGISTRAR";
+    public const string RecetaIaActivar = "RECETA_IA_ACTIVAR";
+    public const string RecetaIaDesactivar = "RECETA_IA_DESACTIVAR";
     public const string EmpleadoCrear = "EMPLEADO_CREAR";
     public const string EmpleadoActualizar = "EMPLEADO_ACTUALIZAR";
     public const string EmpleadoEliminar = "EMPLEADO_ELIMINAR";

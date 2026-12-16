@@ -43,6 +43,10 @@ public class EmpresaConfiguration : IEntityTypeConfiguration<Empresa>
             .HasDefaultValue(false)
             .IsRequired();
 
+        _ = builder.Property(x => x.AnalisisRecetaIaActivadoPor)
+            .HasMaxLength(Empresa.AnalisisRecetaIaActivadoPorMaxLength);
+
+        _ = builder.Ignore(x => x.AnalisisRecetaIaActivo);
         _ = builder.Ignore(x => x.EstaVigente);
 
         // Filtered unique index: two empresas can't share a RUC, but null is allowed (RUC not yet set)

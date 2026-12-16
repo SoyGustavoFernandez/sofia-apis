@@ -3,6 +3,8 @@ using SOFIA.Application.Recetas.Commands.UpdateReceta;
 using SOFIA.Application.Recetas.Queries.GetRecetaById;
 using SOFIA.Application.Recetas.Commands.CreateReceta;
 using SOFIA.Application.Recetas.Queries.AnalizarReceta;
+using SOFIA.Application.Recetas.Commands.ConfigurarAnalisisRecetaIa;
+using SOFIA.Application.Recetas.Queries.GetAnalisisRecetaIa;
 using SOFIA.Infrastructure.Excel;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -41,6 +43,23 @@ public class RecetasController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetRecetaById(Guid id)
     {
         var result = await sender.Send(new GetRecetaByIdQuery(id));
+        return result.ToActionResult();
+    }
+
+    [HttpGet("analisis-ia")]
+    [HasPermission("Recetas", "Analizar")]
+    public async Task<IActionResult> GetAnalisisIa()
+    {
+        var result = await sender.Send(new GetAnalisisRecetaIaQuery());
+        return result.ToActionResult();
+    }
+
+    // The handler additionally requires the Admin role
+    [HttpPut("analisis-ia")]
+    [HasPermission("Recetas", "Analizar")]
+    public async Task<IActionResult> ConfigurarAnalisisIa([FromBody] ConfigurarAnalisisRecetaIaCommand command)
+    {
+        var result = await sender.Send(command);
         return result.ToActionResult();
     }
 

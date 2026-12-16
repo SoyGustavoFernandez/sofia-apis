@@ -24,6 +24,31 @@ public sealed class Empresa : BaseEntity
     // Off by default and changed only in the database: when on, simple-prescription products also need a registered prescription
     public bool ExigirRegistroReceta { get; private set; }
 
+    // AI prescription reading sends the image to Google, so it stays off until a company admin accepts that
+    public DateTimeOffset? AnalisisRecetaIaActivadoEn { get; private set; }
+    public string? AnalisisRecetaIaActivadoPor { get; private set; }
+    public const int AnalisisRecetaIaActivadoPorMaxLength = 100;
+
+    public bool AnalisisRecetaIaActivo => AnalisisRecetaIaActivadoEn is not null;
+
+    // Activating again keeps the first acceptance on record
+    public void ActivarAnalisisRecetaIa(string usuario)
+    {
+        if (AnalisisRecetaIaActivo)
+        {
+            return;
+        }
+
+        AnalisisRecetaIaActivadoEn = DateTimeOffset.UtcNow;
+        AnalisisRecetaIaActivadoPor = usuario.Length > AnalisisRecetaIaActivadoPorMaxLength ? usuario[..AnalisisRecetaIaActivadoPorMaxLength] : usuario;
+    }
+
+    public void DesactivarAnalisisRecetaIa()
+    {
+        AnalisisRecetaIaActivadoEn = null;
+        AnalisisRecetaIaActivadoPor = null;
+    }
+
     public bool EstaVigente => EstaVigenteEn(DateTimeOffset.UtcNow);
 
     // Single subscription rule shared by the DTOs, login, token refresh and every authenticated request

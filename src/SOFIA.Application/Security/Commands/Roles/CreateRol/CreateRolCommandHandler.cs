@@ -15,7 +15,7 @@ public class CreateRolCommandHandler(IApplicationDbContext context) : IRequestHa
 
         if (alreadyExists)
         {
-            return Result.Failure<Guid>(Error.Conflict("Rol.DuplicateName", $"Ya existe un rol con el nombre '{request.NombreRol}'."));
+            return Result.Failure<Guid>(Error.Conflict("Rol.DuplicateName", $"A role named '{request.NombreRol}' already exists."));
         }
 
         var result = Rol.Create(request.NombreRol, request.Descripcion, request.NivelJerarquia);

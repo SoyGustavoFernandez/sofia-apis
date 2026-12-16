@@ -26,7 +26,7 @@ public class UpdateEmpleadoCommandHandler(IApplicationDbContext context, ICurren
             // The base branch drives the session branch, so nobody can move themselves
             if (empleado.Id.ToString() == currentUser.Id)
             {
-                return Result.Failure(Error.Forbidden("Empleado.SucursalBase.AutoAsignacion", "No puedes cambiar tu propia sucursal base."), 403);
+                return Result.Failure(Error.Forbidden("Empleado.SucursalBase.AutoAsignacion", "You cannot change your own base branch."), 403);
             }
 
             // Tenant-filtered lookup: a branch of another company is reported as missing

@@ -14,7 +14,7 @@ public class UpdateDeliveryEstadoCommandHandler(IApplicationDbContext dbContext,
         var delivery = await dbContext.DespachosDelivery.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
         if (delivery == null)
         {
-            return Result.Failure<Guid>(Error.NotFound("Delivery", "Despacho no encontrado"), 404);
+            return Result.Failure<Guid>(Error.NotFound("Delivery", "Delivery order not found."), 404);
         }
 
         var acceso = await DespachoSucursal.ValidateAccessAsync(dbContext, sucursalAccess, delivery.VentaId, cancellationToken);

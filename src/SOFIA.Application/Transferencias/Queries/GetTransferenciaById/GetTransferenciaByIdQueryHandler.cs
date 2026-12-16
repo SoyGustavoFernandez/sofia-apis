@@ -38,7 +38,7 @@ public class GetTransferenciaByIdQueryHandler(
         // Verify the transfer belongs to the user's branch (origin or destination)
         if (entity.SucursalOrigenId != userSucursalId && entity.SucursalDestinoId != userSucursalId)
         {
-            return Result.Failure<TransferenciaDto>(Error.Forbidden("Transferencia.Forbidden", "No tiene permisos para acceder a esta transferencia ya que no pertenece a la sucursal de origen ni destino."));
+            return Result.Failure<TransferenciaDto>(Error.Forbidden("Transferencia.Forbidden", "You cannot access this transfer because you belong to neither its source nor its destination branch."));
         }
 
         List<DetalleTransferenciaDto> detallesDto = [.. entity.Detalles.Select(d => new DetalleTransferenciaDto(

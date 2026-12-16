@@ -22,7 +22,7 @@ public class DeleteRolCommandHandler(IApplicationDbContext context, ICurrentUser
         // Nobody could assign a recreated Admin role, so the company would lose full access for good
         if (rol.EsAdmin)
         {
-            return Result.Failure(Error.Conflict("Rol.Admin.NoEliminable", "El rol Admin no se puede eliminar."), 409);
+            return Result.Failure(Error.Conflict("Rol.Admin.NoEliminable", "The Admin role cannot be deleted."), 409);
         }
 
         if (rol.Cuentas.Any(c => !c.IsDeleted))

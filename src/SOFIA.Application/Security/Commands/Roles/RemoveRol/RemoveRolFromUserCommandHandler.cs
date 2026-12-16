@@ -21,7 +21,7 @@ public class RemoveRolFromUserCommandHandler(IApplicationDbContext context, ICur
 
         if (cuenta.EmpleadoId.ToString() == currentUser.Id)
         {
-            return Result.Failure(Error.Forbidden("Rol.AutoAsignacion", "No puedes modificar tus propios roles."), 403);
+            return Result.Failure(Error.Forbidden("Rol.AutoAsignacion", "You cannot change your own roles."), 403);
         }
 
         var rol = cuenta.Roles.FirstOrDefault(r => r.Id == request.RolId);

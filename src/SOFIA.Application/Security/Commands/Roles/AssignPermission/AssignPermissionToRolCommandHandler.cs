@@ -25,7 +25,7 @@ public class AssignPermissionToRolCommandHandler(IApplicationDbContext context, 
         // Granting permissions to a role you hold is self-promotion; only an Admin may do it
         if (currentUser.IsInRole(nombreRol) && !currentUser.IsInRole(Rol.AdminRoleName))
         {
-            return Result.Failure<Guid>(Error.Forbidden("Rol.PermisosPropios", "No puedes ampliar los permisos de un rol que tienes asignado."), 403);
+            return Result.Failure<Guid>(Error.Forbidden("Rol.PermisosPropios", "You cannot widen the permissions of a role assigned to you."), 403);
         }
 
         // Check including soft-deleted rows to avoid unique constraint violations on restore

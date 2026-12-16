@@ -22,7 +22,7 @@ public class AgendarServicioCommandHandler(IApplicationDbContext dbContext) : IR
 
         if (request.VentaId is { } ventaId && !await dbContext.Ventas.AnyAsync(v => v.Id == ventaId, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "La venta original no fue encontrada."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "The original sale was not found."), 404);
         }
 
         var createResult = Domain.Entities.ServicioAgenda.Create(request.ClienteId, request.ProductoId, request.VentaId, request.FechaHoraProgramada, request.EstadoCita);

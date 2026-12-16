@@ -22,7 +22,7 @@ public class AssignRolToUserCommandHandler(IApplicationDbContext context, ICurre
         // Nobody can change their own roles, otherwise any role manager could promote themselves
         if (cuenta.EmpleadoId.ToString() == currentUser.Id)
         {
-            return Result.Failure(Error.Forbidden("Rol.AutoAsignacion", "No puedes modificar tus propios roles."), 403);
+            return Result.Failure(Error.Forbidden("Rol.AutoAsignacion", "You cannot change your own roles."), 403);
         }
 
         var rol = await context.Roles

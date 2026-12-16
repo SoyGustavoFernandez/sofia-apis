@@ -17,7 +17,7 @@ public class ProgramarDeliveryCommandHandler(IApplicationDbContext dbContext, IS
             .FirstOrDefaultAsync(cancellationToken);
         if (venta is null)
         {
-            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "La venta original no fue encontrada."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "The original sale was not found."), 404);
         }
 
         if (!await sucursalAccess.CanAccessAsync(venta.SucursalId, cancellationToken))

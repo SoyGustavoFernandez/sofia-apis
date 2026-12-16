@@ -31,7 +31,7 @@ public class RegisterAccountCommandHandler(
 
         if (cuentaExists)
         {
-            return Result.Failure<Guid>(Error.Conflict("Auth.DuplicateAccount", "Este empleado ya tiene una cuenta de usuario vinculada."), 409);
+            return Result.Failure<Guid>(Error.Conflict("Auth.DuplicateAccount", "This employee already has a linked user account."), 409);
         }
 
         if (usernameTaken)

@@ -37,7 +37,7 @@ public class RegistrarEmpresaCommandHandler(
             .AnyAsync(e => e.RUC == rucVo && !e.IsDeleted, cancellationToken);
         if (rucTomado)
         {
-            return Result.Failure<LoginResult>(Error.Conflict("Empresa.RUC.Duplicado", "Ya existe una empresa registrada con este RUC."), 409);
+            return Result.Failure<LoginResult>(Error.Conflict("Empresa.RUC.Duplicado", "A company with this RUC is already registered."), 409);
         }
 
         var usuarioTomado = await context.Cuentas

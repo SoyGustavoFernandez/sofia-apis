@@ -49,7 +49,7 @@ public class RegistrarInmunizacionCommandHandler(IApplicationDbContext dbContext
 
         if (request.VentaId is { } ventaId && !await dbContext.Ventas.AnyAsync(v => v.Id == ventaId, cancellationToken))
         {
-            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "La venta original no fue encontrada."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "The original sale was not found."), 404);
         }
 
         var createResult = Domain.Entities.ServicioClinicoInmunizacion.Create(request.VentaId, request.ClienteId, request.ProfesionalAdmnId, request.ProductoId, request.LoteId, request.ViaAdministracion, request.SitioAnatomico, request.VolumenDosis, request.FechaAdmnFisica, request.FechaEntregaVis, request.ModalidadRegistro);

@@ -30,7 +30,7 @@ public class UpdateEmpresaCommandHandler(IApplicationDbContext context)
                 .AnyAsync(e => e.RUC == rucVo && e.Id != request.Id && !e.IsDeleted, cancellationToken);
             if (rucTomado)
             {
-                return Result.Failure(Error.Conflict("Empresa.RUC.Duplicado", "Ya existe otra empresa con este RUC."), 409);
+                return Result.Failure(Error.Conflict("Empresa.RUC.Duplicado", "Another company already has this RUC."), 409);
             }
         }
 

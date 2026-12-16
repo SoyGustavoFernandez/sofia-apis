@@ -36,7 +36,7 @@ public class GetSesionByIdQueryHandler(IApplicationDbContext context, ISucursalA
 
         if (dto == null)
         {
-            return Result.Failure<SesionResumenDto>(Error.NotFound("SesionCaja.NotFound", "Sesion de Caja not found."), 404);
+            return Result.Failure<SesionResumenDto>(Error.NotFound("SesionCaja.NotFound", "Cash session not found."), 404);
         }
 
         return Result.Success(dto);

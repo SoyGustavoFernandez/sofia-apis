@@ -52,7 +52,7 @@ public class GetVentaByIdQueryHandler(
 
         if (venta.SucursalId != sucursalId)
         {
-            return Result.Failure<VentaConDetalleDto>(Error.Forbidden("Venta.Forbidden", "No tiene permiso para ver esta venta."));
+            return Result.Failure<VentaConDetalleDto>(Error.Forbidden("Venta.Forbidden", "You are not allowed to view this sale."));
         }
 
         var cantidadesDevueltas = await context.GetCantidadesDevueltasAsync([.. venta.Detalles.Select(d => d.Id)], cancellationToken);

@@ -34,7 +34,7 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
 
         if (venta == null)
         {
-            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "La venta original no fue encontrada."), 404);
+            return Result.Failure<Guid>(Error.NotFound("Venta.NotFound", "The original sale was not found."), 404);
         }
 
         if (venta.SucursalId != sucursalResult.Value)

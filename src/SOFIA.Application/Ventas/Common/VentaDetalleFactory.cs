@@ -251,7 +251,7 @@ public static class VentaDetalleFactory
         if (!detailDto.PresentacionVentaId.HasValue)
         {
             return producto.PrecioVentaBase is null or <= 0
-                ? Result.Failure<PrecioLinea>(Error.Validation("Venta.SinPrecio", $"El producto del lote {detailDto.LoteId} no tiene precio de venta configurado."))
+                ? Result.Failure<PrecioLinea>(Error.Validation("Venta.SinPrecio", $"The product of lot {detailDto.LoteId} has no sale price configured."))
                 : Result.Success(new PrecioLinea(detailDto.Cantidad, producto.PrecioVentaBase.Value, null, null));
         }
 
@@ -265,7 +265,7 @@ public static class VentaDetalleFactory
 
         if (presentacion.ProductoId != producto.ProductoId)
         {
-            return Result.Failure<PrecioLinea>(Error.Validation("Venta.Presentacion", "La presentacion seleccionada no corresponde al producto del lote."));
+            return Result.Failure<PrecioLinea>(Error.Validation("Venta.Presentacion", "The selected presentation does not belong to the lot's product."));
         }
 
         return Result.Success(new PrecioLinea(

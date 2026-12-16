@@ -305,7 +305,7 @@ public static class VentaDetalleFactory
         return EsControlado(condicion) ? EvaluateNumero(receta.NumeroReceta) : Result.Success(false);
     }
 
-    // A sale is one dispensation however many lines it has; voided sales give their dispensation back
+    // A sale is one dispensation however many lines it has; voiding it or returning all its prescription lines gives it back
     private static async Task<Result> ValidateDispensacionesAsync(IApplicationDbContext context, Dictionary<Guid, RecetaMedica> recetas, Dictionary<Guid, HashSet<CondicionVenta>> condicionesPorReceta, Guid? ventaIdExcluida, CancellationToken cancellationToken)
     {
         foreach (var (recetaId, condiciones) in condicionesPorReceta)
@@ -320,6 +320,10 @@ public static class VentaDetalleFactory
                       && !v.IsDeleted
                       && v.Id != ventaIdExcluida
                       && m.CondicionVenta != CondicionVenta.VentaLibreOTC
+                      && (from dd in context.DetallesDevolucion
+                          join dc in context.Devoluciones on dd.DevolucionId equals dc.Id
+                          where dd.DetalleVentaId == d.Id && !dd.IsDeleted && !dc.IsDeleted
+                          select dd.CantidadDevuelta).Sum() < d.CantidadVendida
                 select d.VentaId)
                 .Distinct()
                 .CountAsync(cancellationToken);

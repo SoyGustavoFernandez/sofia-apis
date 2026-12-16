@@ -21,6 +21,7 @@ public class VentaDetalleFactoryTests
     private readonly Guid _productoOtcId = Guid.NewGuid();
     private readonly List<InventarioSucursal> _inventario = [];
     private readonly List<Venta> _ventas = [];
+    private readonly List<DevolucionCabecera> _devoluciones = [];
 
     // Expiry stored like the SPA sends it (-05:00) for an expiry day that started the given hours ago.
     private static DateTimeOffset CaducidadIniciadaHace(double horas) => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).AddHours(-horas);
@@ -56,6 +57,8 @@ public class VentaDetalleFactoryTests
         _ = _dbContextMock.Setup(c => c.Recetas).Returns((recetas ?? []).BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Ventas).Returns(_ventas.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.DetallesVenta).Returns(_ventas.SelectMany(v => v.Detalles).ToList().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.Devoluciones).Returns(_devoluciones.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.DetallesDevolucion).Returns(_devoluciones.SelectMany(d => d.Detalles).ToList().BuildMockDbSet().Object);
     }
 
     [Theory]
@@ -83,6 +86,28 @@ public class VentaDetalleFactoryTests
         var venta = Venta.Create(_sucursalId, Guid.NewGuid(), _clienteId, Guid.NewGuid(), [DetalleVenta.Create(loteId, 1, 10, 5, recetaId).Value!], estado).Value!;
         _ventas.Add(venta);
         return venta;
+    }
+
+    private void RegistrarDevolucionPrevia(DetalleVenta linea, decimal cantidad)
+    {
+        var detalle = DevolucionDetalle.Create(linea.Id, cantidad, DestinoDevolucion.Reingreso_Venta).Value!;
+        var devolucion = DevolucionCabecera.Create(Guid.NewGuid(), null, Guid.NewGuid(), "07", "Devolucion", DateTime.UtcNow, [detalle]).Value!;
+        _devoluciones.Add(devolucion);
+    }
+
+    [Theory]
+    [InlineData(1.0, true)]
+    [InlineData(0.5, false)]
+    public async Task BuildAsync_ShouldGiveTheDispensationBack_OnlyWhenTheWholeLineWasReturned(double devuelto, bool permitido)
+    {
+        var receta = CrearReceta();
+        var previa = RegistrarVentaPrevia(_loteRxId, receta.Id);
+        RegistrarDevolucionPrevia(previa.Detalles.Single(), (decimal)devuelto);
+        SetupMocks(CondicionVenta.Estupefaciente, [receta]);
+
+        var result = await Build([new CreateVentaDetailDto(_loteRxId, 1, receta.Id)], _clienteId);
+
+        _ = result.IsSuccess.Should().Be(permitido);
     }
 
     private Task<Result<DetallesVentaConstruidos>> Build(List<CreateVentaDetailDto> dtos, Guid? clienteId, Guid? ventaIdExcluida = null, bool exigirRegistroReceta = false) =>

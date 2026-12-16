@@ -845,6 +845,8 @@ public class CreateVentaCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(inventario.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.SUNATSeriesFiscales).Returns(series.BuildMockDbSet().Object);
         EmisorMocks.Setup(_dbContextMock, _sucursalId, exigirRegistroReceta: exigirRegistroReceta);
+        _ = _dbContextMock.Setup(c => c.Devoluciones).Returns(new List<DevolucionCabecera>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.DetallesDevolucion).Returns(new List<DevolucionDetalle>().BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.IncrementarCorrelativoSunatAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
         _ = _dbContextMock.Setup(c => c.PresentacionesVenta).Returns(presentaciones.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Aseguradoras).Returns(aseguradoras.BuildMockDbSet().Object);

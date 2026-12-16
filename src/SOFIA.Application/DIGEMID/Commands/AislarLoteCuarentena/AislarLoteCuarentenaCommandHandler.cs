@@ -29,13 +29,7 @@ public class AislarLoteCuarentenaCommandHandler(IApplicationDbContext dbContext,
             return Result.Failure<Guid>(Error.NotFound("LoteInventario.NotFound", "The specified batch does not exist."), 404);
         }
 
-        if (request.DetalleDevId is { } detalleDevId
-            && !await dbContext.DetallesDevolucion.AnyAsync(d => d.Id == detalleDevId, cancellationToken))
-        {
-            return Result.Failure<Guid>(Error.NotFound("DetalleDevolucion.NotFound", "The specified return line does not exist."), 404);
-        }
-
-        var createResult = Domain.Entities.DigemidInventarioCuarentena.Create(sucursalResult.Value, request.LoteId, request.DetalleDevId, request.CantidadAislada, request.MotivoAislamiento, request.EstadoResolucion, empleadoResult.Value);
+        var createResult = Domain.Entities.DigemidInventarioCuarentena.Create(sucursalResult.Value, request.LoteId, null, request.CantidadAislada, request.MotivoAislamiento, request.EstadoResolucion, empleadoResult.Value);
         if (createResult.IsFailure)
         {
             return Result.Failure<Guid>(createResult.Error);

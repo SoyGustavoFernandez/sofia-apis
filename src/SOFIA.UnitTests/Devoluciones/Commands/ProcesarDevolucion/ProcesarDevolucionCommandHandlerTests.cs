@@ -26,6 +26,7 @@ public class ProcesarDevolucionCommandHandlerTests
     private readonly List<DevolucionCabecera> _devolucionesAgregadas = [];
     private readonly List<SunatComprobanteEmitido> _comprobantesAgregados = [];
     private readonly List<SunatTenantConfig> _configuraciones = [];
+    private readonly List<DigemidInventarioCuarentena> _cuarentenasAgregadas = [];
 
     private readonly SunatSerieFiscal _serieBoleta;
     private readonly SunatSerieFiscal _serieNc;
@@ -65,6 +66,10 @@ public class ProcesarDevolucionCommandHandlerTests
         _ = _dbContextMock.Setup(x => x.SUNATComprobantesEmitidos).Returns(comprobantesMock.Object);
 
         _ = _dbContextMock.Setup(x => x.IncrementarCorrelativoSunatAsync(_serieNc.Id, It.IsAny<CancellationToken>())).ReturnsAsync(101);
+
+        var cuarentenaMock = new List<DigemidInventarioCuarentena>().BuildMockDbSet();
+        _ = cuarentenaMock.Setup(c => c.Add(It.IsAny<DigemidInventarioCuarentena>())).Callback<DigemidInventarioCuarentena>(_cuarentenasAgregadas.Add);
+        _ = _dbContextMock.Setup(x => x.DigemidInventarioCuarentena).Returns(cuarentenaMock.Object);
 
         return new ProcesarDevolucionCommandHandler(_dbContextMock.Object, _currentUserMock.Object);
     }
@@ -386,5 +391,36 @@ public class ProcesarDevolucionCommandHandlerTests
         var devolucion = _devolucionesAgregadas.Single();
         _ = devolucion.MontoReembolsado.Should().Be(12.5m);
         _ = devolucion.MetodoReembolso.Should().Be(MetodoPago.Tarjeta);
+    }
+
+    [Fact]
+    public async Task Handle_WhenLineGoesToQuarantine_ShouldRecordTheReturnedQuantityLinkedToTheReturnLine()
+    {
+        var loteId = Guid.NewGuid();
+        var detalle = DetalleVenta.Create(loteId, 30m, 10m, 8m).Value!;
+        var venta = AgregarVentaEmitida(null, detalle);
+
+        var result = await CreateHandler().Handle(Comando(venta.Id, new DevolucionDetalleDto(detalle.Id, 30m, DestinoDevolucion.Cuarentena_DIGEMID)), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+        var registro = _cuarentenasAgregadas.Should().ContainSingle().Subject;
+        _ = registro.LoteId.Should().Be(loteId);
+        _ = registro.SucursalId.Should().Be(_sucursalId);
+        _ = registro.CantidadAislada.Should().Be(30m);
+        _ = registro.DetalleDevId.Should().Be(_devolucionesAgregadas.Single().Detalles.Single().Id);
+        _ = registro.EstadoResolucion.Should().Be(EstadoResolucionCuarentena.Retenido);
+        _ = registro.EmpleadoRegistraId.Should().Be(_empleadoSesionId);
+    }
+
+    [Fact]
+    public async Task Handle_WhenLineGoesBackToStock_ShouldNotRecordQuarantine()
+    {
+        var detalle = DetalleVenta.Create(Guid.NewGuid(), 5m, 10m, 8m).Value!;
+        var venta = AgregarVentaEmitida(null, detalle);
+
+        var result = await CreateHandler().Handle(Comando(venta.Id, new DevolucionDetalleDto(detalle.Id, 1m, DestinoDevolucion.Reingreso_Venta)), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+        _ = _cuarentenasAgregadas.Should().BeEmpty();
     }
 }

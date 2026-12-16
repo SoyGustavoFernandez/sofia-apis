@@ -21,7 +21,7 @@ public static class InventarioVendibleExtensions
         DateTimeOffset ahora) => source
             .Where(x => x.CantidadFisica > 0)
             .WhereLoteNoVencido(ahora)
-            .Where(x => !cuarentenas.Any(q => q.LoteId == x.LoteId && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido));
+            .Where(x => !cuarentenas.Any(q => q.LoteId == x.LoteId && q.DetalleDevId == null && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido));
 
     // SQL form of LoteInventario.EstaVencido: the threshold is computed once so both sides share the domain rule.
     public static IQueryable<InventarioSucursal> WhereLoteNoVencido(this IQueryable<InventarioSucursal> source, DateTimeOffset ahora)

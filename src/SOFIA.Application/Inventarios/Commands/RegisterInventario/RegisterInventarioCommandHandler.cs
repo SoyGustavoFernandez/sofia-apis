@@ -44,7 +44,7 @@ public class RegisterInventarioHandler(IApplicationDbContext context, ISucursalA
             }
 
             var enCuarentena = await context.DigemidInventarioCuarentena
-                .AnyAsync(q => q.LoteId == request.LoteId && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
+                .AnyAsync(q => q.LoteId == request.LoteId && q.DetalleDevId == null && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
             if (enCuarentena)
             {
                 return Result.Failure<Guid>(Error.Validation("Inventario.Lote.Cuarentena", $"Lot {lote.NumeroLoteMfr} is in quarantine and stock cannot be added to it."), 400);

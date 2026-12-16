@@ -12,6 +12,8 @@ namespace SOFIA.Application.Devoluciones.Commands.ProcesarDevolucion;
 
 public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser) : IRequestHandler<ProcesarDevolucionCommand, Result<Guid>>
 {
+    private const string MotivoCuarentenaDevolucion = "Devolución de cliente";
+
     public async Task<Result<Guid>> Handle(ProcesarDevolucionCommand request, CancellationToken cancellationToken)
     {
         // The authorizer is whoever is logged in; a supervisor authorizes by signing in themselves
@@ -103,6 +105,12 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
         await RestoreInventoryAsync(request.Detalles, venta, cancellationToken);
 
         _ = dbContext.Devoluciones.Add(devolucion);
+
+        var cuarentenaResult = QuarantineReturnedUnits(devolucion, venta, empleadoResult.Value);
+        if (cuarentenaResult.IsFailure)
+        {
+            return Result.Failure<Guid>(cuarentenaResult.Error);
+        }
 
         var ncResult = await GenerateCreditNoteAsync(venta, comprobanteOrigen, serieNc, devolucion, montoResult.Value, cantidadesADevolver, cancellationToken);
         if (ncResult.IsFailure)
@@ -215,6 +223,27 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
                 _ = dbContext.LotesEnSucursal.Update(inventario);
             }
         }
+    }
+
+    // Each quarantined line is recorded with its own quantity; being linked to a return it does not hold the rest of the lot
+    private Result QuarantineReturnedUnits(DevolucionCabecera devolucion, Venta venta, Guid empleadoId)
+    {
+        foreach (var detalle in devolucion.Detalles.Where(d => d.DestinoFisicoLogico == DestinoDevolucion.Cuarentena_DIGEMID))
+        {
+            var loteId = venta.Detalles.First(d => d.Id == detalle.DetalleVentaId).LoteId;
+            var result = DigemidInventarioCuarentena.Create(
+                venta.SucursalId, loteId, detalle.Id, detalle.CantidadDevuelta,
+                MotivoCuarentenaDevolucion, EstadoResolucionCuarentena.Retenido, empleadoId);
+
+            if (result.IsFailure)
+            {
+                return Result.Failure(result.Error);
+            }
+
+            _ = dbContext.DigemidInventarioCuarentena.Add(result.Value!);
+        }
+
+        return Result.Success();
     }
 
     // The credit note bills only the returned lines and names the same customer as the document it reverses

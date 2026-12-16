@@ -75,6 +75,13 @@ public sealed class DigemidInventarioCuarentenaConfiguration : IEntityTypeConfig
             .HasForeignKey(x => x.EmpleadoRegistraId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Known to EF so the return line is inserted before the record that points to it
+        _ = builder.HasOne<DevolucionDetalle>()
+            .WithMany()
+            .HasForeignKey(x => x.DetalleDevId)
+            .HasConstraintName("FK_Cuarentena_Devolucion")
+            .OnDelete(DeleteBehavior.NoAction);
+
         // Soft delete query filter
     }
 }

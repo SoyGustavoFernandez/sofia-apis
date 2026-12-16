@@ -6,8 +6,8 @@ namespace SOFIA.Application.Inventarios.Common;
 
 public static class CuarentenaLote
 {
-    // A lot held in quarantine cannot be sold, transferred, consumed as an input or administered
+    // A held lot cannot be sold, moved or used; return-line records do not hold it, their units already left stock
     public static Task<bool> EstaRetenidoAsync(IApplicationDbContext context, Guid loteId, CancellationToken cancellationToken) =>
         context.DigemidInventarioCuarentena
-            .AnyAsync(q => q.LoteId == loteId && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
+            .AnyAsync(q => q.LoteId == loteId && q.DetalleDevId == null && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
 }

@@ -18,7 +18,7 @@ public class GetDashboardCuarentenaQueryHandler(IApplicationDbContext context, I
         // One lot counts once per branch even when it was isolated in several steps
         var retenidos = await context.DigemidInventarioCuarentena
             .AsNoTracking()
-            .Where(q => ids.Contains(q.SucursalId) && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido)
+            .Where(q => ids.Contains(q.SucursalId) && q.DetalleDevId == null && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido)
             .Select(q => new { q.SucursalId, q.LoteId })
             .Distinct()
             .CountAsync(cancellationToken);

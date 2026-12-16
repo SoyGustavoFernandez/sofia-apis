@@ -135,7 +135,7 @@ public static class VentaDetalleFactory
     private static async Task<Result> ValidateLotesVendiblesAsync(IApplicationDbContext context, List<Guid> loteIds, CancellationToken cancellationToken)
     {
         var enCuarentena = await context.DigemidInventarioCuarentena
-            .Where(q => loteIds.Contains(q.LoteId) && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted)
+            .Where(q => loteIds.Contains(q.LoteId) && q.DetalleDevId == null && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted)
             .Select(q => q.LoteId)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -199,7 +199,7 @@ public static class VentaDetalleFactory
     private static async Task<Result<ProductoVendible>> ResolveProductoAsync(IApplicationDbContext context, CreateVentaDetailDto detailDto, PoliticaReceta politica, DateTimeOffset ahora, Dictionary<Guid, RecetaMedica> recetas, Dictionary<Guid, HashSet<CondicionVenta>> condicionesPorReceta, CancellationToken cancellationToken)
     {
         var enCuarentena = await context.DigemidInventarioCuarentena
-            .AnyAsync(q => q.LoteId == detailDto.LoteId && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
+            .AnyAsync(q => q.LoteId == detailDto.LoteId && q.DetalleDevId == null && q.EstadoResolucion == EstadoResolucionCuarentena.Retenido && !q.IsDeleted, cancellationToken);
 
         if (enCuarentena)
         {

@@ -8,7 +8,7 @@ public class AislarLoteCuarentenaCommandValidatorTests
     private readonly AislarLoteCuarentenaCommandValidator _validator = new();
 
     private static AislarLoteCuarentenaCommand ValidCommand() =>
-        new(Guid.NewGuid(), null, 3m, "Producto vencido", "Retenido");
+        new(Guid.NewGuid(), 3m, "Producto vencido", "Retenido");
 
     [Fact]
     public void Validate_ShouldPass_WhenCommandIsValid() =>

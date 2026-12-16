@@ -24,7 +24,6 @@ public class AislarLoteCuarentenaCommandHandlerTests
         _ = _currentUserMock.Setup(u => u.Id).Returns(_empleadoId.ToString());
 
         _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { _lote }.BuildMockDbSet().Object);
-        _ = _dbContextMock.Setup(c => c.DetallesDevolucion).Returns(new List<DevolucionDetalle>().BuildMockDbSet().Object);
         var cuarentenasDbSet = _cuarentenas.BuildMockDbSet();
         _ = cuarentenasDbSet.Setup(d => d.Add(It.IsAny<DigemidInventarioCuarentena>())).Callback<DigemidInventarioCuarentena>(_cuarentenas.Add);
         _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(cuarentenasDbSet.Object);
@@ -32,8 +31,8 @@ public class AislarLoteCuarentenaCommandHandlerTests
         _handler = new AislarLoteCuarentenaCommandHandler(_dbContextMock.Object, _currentUserMock.Object);
     }
 
-    private AislarLoteCuarentenaCommand Command(Guid? loteId = null, Guid? detalleDevId = null) =>
-        new(loteId ?? _lote.Id, detalleDevId, 3m, "Producto vencido", "Retenido");
+    private AislarLoteCuarentenaCommand Command(Guid? loteId = null) =>
+        new(loteId ?? _lote.Id, 3m, "Producto vencido", "Retenido");
 
     [Fact]
     public async Task Handle_ShouldRecordSessionBranchEmployeeAndTime_WhenBatchExists()
@@ -58,16 +57,6 @@ public class AislarLoteCuarentenaCommandHandlerTests
         _ = result.IsFailure.Should().BeTrue();
         _ = result.StatusCode.Should().Be(404);
         _ = result.Error.Code.Should().Be("LoteInventario.NotFound");
-        _ = _cuarentenas.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenReturnLineIsNotInCompany()
-    {
-        var result = await _handler.Handle(Command(detalleDevId: Guid.NewGuid()), CancellationToken.None);
-
-        _ = result.IsFailure.Should().BeTrue();
-        _ = result.Error.Code.Should().Be("DetalleDevolucion.NotFound");
         _ = _cuarentenas.Should().BeEmpty();
     }
 

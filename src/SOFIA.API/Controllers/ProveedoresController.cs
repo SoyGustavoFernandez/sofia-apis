@@ -2,6 +2,7 @@ using SOFIA.Application.Common.Excel;
 using SOFIA.Application.Proveedores.Commands.CargaMasivaProveedores;
 using SOFIA.Application.Proveedores.Commands.CreateProveedor;
 using SOFIA.Application.Proveedores.Commands.DeleteProveedor;
+using SOFIA.Application.Proveedores.Commands.ActualizarPrecioProveedor;
 using SOFIA.Application.Proveedores.Commands.RegistrarPrecioProveedor;
 using SOFIA.Application.Proveedores.Commands.UpdateProveedor;
 using SOFIA.Application.Proveedores.Queries.GetPreciosProveedor;
@@ -30,6 +31,15 @@ public class ProveedoresController(ISender sender, IExcelReaderService excelRead
     public async Task<IActionResult> RegistrarPrecioProveedor([FromBody] RegistrarPrecioProveedorCommand request)
     {
         var result = await sender.Send(request);
+        return result.ToActionResult();
+    }
+
+    // Editing the current price is part of managing prices, so it shares the permission to register them
+    [HasPermission("Proveedores", "RegistrarPrecioProveedor")]
+    [HttpPut("precios/{id:guid}")]
+    public async Task<IActionResult> ActualizarPrecioProveedor(Guid id, [FromBody] ActualizarPrecioProveedorCommand command)
+    {
+        var result = await sender.Send(command with { Id = id });
         return result.ToActionResult();
     }
 

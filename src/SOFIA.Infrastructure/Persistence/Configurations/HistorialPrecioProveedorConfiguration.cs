@@ -34,7 +34,8 @@ public class HistorialPrecioProveedorConfiguration : IEntityTypeConfiguration<Hi
             .IsRequired();
 
         _ = builder.Property(x => x.FechaFinVigencia)
-            .HasColumnName("Fecha_Fin_Vigencia");
+            .HasColumnName("Fecha_Fin_Vigencia")
+            .IsConcurrencyToken();
 
         _ = builder.Property(x => x.LeadTimeDias)
             .HasColumnName("Lead_Time_Dias")

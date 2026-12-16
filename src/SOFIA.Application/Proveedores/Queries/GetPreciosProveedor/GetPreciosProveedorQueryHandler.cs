@@ -43,7 +43,9 @@ public class GetPreciosProveedorQueryHandler(IApplicationDbContext context) : IR
                 h.CostoPorUnidadBase,
                 h.FechaInicioVigencia,
                 h.FechaFinVigencia,
-                h.FechaInicioVigencia <= ahora && (h.FechaFinVigencia is null || h.FechaFinVigencia >= ahora)))
+                h.FechaInicioVigencia <= ahora && (h.FechaFinVigencia is null || h.FechaFinVigencia >= ahora),
+                h.LeadTimeDias,
+                h.CantidadMinCompra))
             .ToList();
 
         return Result.Success(new PaginatedList<PrecioProveedorDto>(dtos, page.TotalCount, page.PageNumber, request.PageSize));

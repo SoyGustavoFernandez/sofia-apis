@@ -26,7 +26,6 @@ public class CreateEmpleadoCommandHandler(IApplicationDbContext context, ICurren
             request.Apellido_Paterno,
             request.Apellido_Materno,
             request.Licencia_Prof,
-            request.Huella_Biometrica,
             tenantId,
             request.Email);
 

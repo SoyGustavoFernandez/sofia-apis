@@ -42,9 +42,6 @@ public class EmpleadoConfiguration : IEntityTypeConfiguration<Empleado>
             .HasMaxLength(Empleado.EmailMaxLength)
             .IsUnicode(false);
 
-        _ = builder.Property(x => x.Huella_Biometrica)
-            .HasColumnName("Huella_Biometrica");
-
         _ = builder.HasOne(x => x.Sucursal_Base)
             .WithMany(x => x.Empleados)
             .HasForeignKey(x => x.Sucursal_Base_ID)

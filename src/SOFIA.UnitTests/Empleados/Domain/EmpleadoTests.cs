@@ -89,7 +89,7 @@ public class EmpleadoTests
     {
         var empleado = Empleado.Create(SucursalId, "Ana", "Pérez", "Gómez").Value!;
 
-        var result = empleado.Update(SucursalId, "Ana", "Pérez", apellidoMaterno, null, null, null);
+        var result = empleado.Update(SucursalId, "Ana", "Pérez", apellidoMaterno, null, null);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = empleado.Apellido_Materno.Should().BeNull();
@@ -101,7 +101,7 @@ public class EmpleadoTests
     {
         var empleado = Empleado.Create(SucursalId, "Ana", "Pérez", null).Value!;
 
-        var result = empleado.Update(SucursalId, "Ana", "Pérez", " Gómez ", null, null, null);
+        var result = empleado.Update(SucursalId, "Ana", "Pérez", " Gómez ", null, null);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = empleado.Apellido_Materno.Should().Be("Gómez");
@@ -114,7 +114,7 @@ public class EmpleadoTests
         var empleado = Empleado.Create(SucursalId, "Ana", "Pérez", "Gómez").Value!;
         var newSucursal = Guid.NewGuid();
 
-        var result = empleado.Update(newSucursal, "Ana María", "Pereira", "González", "LIC-2", null, null);
+        var result = empleado.Update(newSucursal, "Ana María", "Pereira", "González", "LIC-2", null);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = empleado.Nombres.Should().Be("Ana María");
@@ -129,7 +129,7 @@ public class EmpleadoTests
     {
         var empleado = Empleado.Create(SucursalId, "Ana", "Pérez", "Gómez").Value!;
 
-        var result = empleado.Update(SucursalId, "", "Pérez", "Gómez", null, null, null);
+        var result = empleado.Update(SucursalId, "", "Pérez", "Gómez", null, null);
 
         _ = result.IsFailure.Should().BeTrue();
         _ = empleado.Nombres.Should().Be("Ana");
@@ -184,10 +184,10 @@ public class EmpleadoTests
     {
         var empleado = Empleado.Create(SucursalId, "Ana", "Pérez", "Gómez", email: "ana@farmacia.pe").Value!;
 
-        _ = empleado.Update(SucursalId, "Ana", "Pérez", "Gómez", null, null, "Nueva@Farmacia.pe").IsSuccess.Should().BeTrue();
+        _ = empleado.Update(SucursalId, "Ana", "Pérez", "Gómez", null, "Nueva@Farmacia.pe").IsSuccess.Should().BeTrue();
         _ = empleado.Email.Should().Be("nueva@farmacia.pe");
 
-        _ = empleado.Update(SucursalId, "Ana", "Pérez", "Gómez", null, null, " ").IsSuccess.Should().BeTrue();
+        _ = empleado.Update(SucursalId, "Ana", "Pérez", "Gómez", null, " ").IsSuccess.Should().BeTrue();
         _ = empleado.Email.Should().BeNull();
     }
 
@@ -196,7 +196,7 @@ public class EmpleadoTests
     {
         var empleado = Empleado.Create(SucursalId, "Ana", "Pérez", "Gómez", email: "ana@farmacia.pe").Value!;
 
-        var result = empleado.Update(SucursalId, "Ana", "Pérez", "Gómez", null, null, "no-es-correo");
+        var result = empleado.Update(SucursalId, "Ana", "Pérez", "Gómez", null, "no-es-correo");
 
         _ = result.Error.Code.Should().Be("Empleado.Email.Invalido");
         _ = empleado.Email.Should().Be("ana@farmacia.pe");

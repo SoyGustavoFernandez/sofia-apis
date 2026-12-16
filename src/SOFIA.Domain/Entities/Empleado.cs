@@ -26,9 +26,6 @@ public partial class Empleado : BaseEntity
     public string Nombre_Completo =>
         string.Join(" ", new[] { Nombres, Apellido_Paterno, Apellido_Materno }.Where(parte => !string.IsNullOrWhiteSpace(parte)));
 
-    // SQL Server BLOB stored as byte[]
-    public byte[]? Huella_Biometrica { get; private set; }
-
     // Set if the employee manages a branch
     public virtual Sucursal? Sucursal_Gerenciada { get; }
 
@@ -38,7 +35,6 @@ public partial class Empleado : BaseEntity
         string apellidoPaterno,
         string? apellidoMaterno,
         string? licenciaProf = null,
-        byte[]? huellaBiometrica = null,
         Guid? tenantId = null,
         string? email = null)
     {
@@ -70,7 +66,6 @@ public partial class Empleado : BaseEntity
             Apellido_Paterno = apellidoPaterno,
             Apellido_Materno = NormalizeApellidoMaterno(apellidoMaterno),
             Licencia_Prof = licenciaProf,
-            Huella_Biometrica = huellaBiometrica,
             Email = normalizedEmail,
             TenantId = tenantId
         });
@@ -82,7 +77,6 @@ public partial class Empleado : BaseEntity
         string apellidoPaterno,
         string? apellidoMaterno,
         string? licenciaProf,
-        byte[]? huellaBiometrica,
         string? email)
     {
         if (sucursalBaseId == Guid.Empty)
@@ -111,7 +105,6 @@ public partial class Empleado : BaseEntity
         Apellido_Paterno = apellidoPaterno;
         Apellido_Materno = NormalizeApellidoMaterno(apellidoMaterno);
         Licencia_Prof = licenciaProf;
-        Huella_Biometrica = huellaBiometrica;
         Email = normalizedEmail;
 
         return Result.Success();

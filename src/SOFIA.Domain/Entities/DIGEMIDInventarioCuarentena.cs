@@ -84,6 +84,23 @@ public sealed class DigemidInventarioCuarentena : BaseEntity
         });
     }
 
+    // A record is resolved once and whole
+    public Result Resolver(string resolucion)
+    {
+        if (EstadoResolucion != EstadoResolucionCuarentena.Retenido)
+        {
+            return Result.Failure(Error.Conflict("DigemidInventarioCuarentena.YaResuelto", "The quarantine record is already resolved."));
+        }
+
+        if (resolucion == EstadoResolucionCuarentena.Retenido || !EstadoResolucionCuarentena.EsValido(resolucion))
+        {
+            return Result.Failure(Error.Validation("DigemidInventarioCuarentena.EstadoResolucion", "Estado Resolucion must be one of: Liberado, Destruido, Devuelto."));
+        }
+
+        EstadoResolucion = resolucion;
+        return Result.Success();
+    }
+
     public Result Update(
         Guid sucursalId,
         Guid loteId,

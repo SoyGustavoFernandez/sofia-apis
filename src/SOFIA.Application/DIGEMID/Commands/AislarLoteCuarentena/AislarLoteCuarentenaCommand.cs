@@ -5,7 +5,7 @@ using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.DIGEMID.Commands.AislarLoteCuarentena;
 
-public record AislarLoteCuarentenaCommand(Guid LoteId, decimal CantidadAislada, string MotivoAislamiento, string EstadoResolucion) : ICommand<Guid>, IAuditableCommand
+public record AislarLoteCuarentenaCommand(Guid LoteId, decimal CantidadAislada, string MotivoAislamiento) : ICommand<Guid>, IAuditableCommand
 {
     public AuditEntry? GetAuditEntry(object? resultValue) =>
         resultValue is Guid id ? new(AuditEventos.CuarentenaAislar, AuditTablas.Cuarentena, id) : null;

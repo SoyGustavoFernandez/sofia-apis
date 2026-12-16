@@ -15,6 +15,7 @@ public class AislarLoteCuarentenaCommandHandlerTests
     private readonly Guid _empleadoId = Guid.NewGuid();
     private readonly LoteInventario _lote = LoteInventario.Create(Guid.NewGuid(), "LOT-001", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
     private readonly List<DigemidInventarioCuarentena> _cuarentenas = [];
+    private readonly List<InventarioSucursal> _inventarios = [];
     private readonly AislarLoteCuarentenaCommandHandler _handler;
 
     public AislarLoteCuarentenaCommandHandlerTests()
@@ -28,11 +29,14 @@ public class AislarLoteCuarentenaCommandHandlerTests
         _ = cuarentenasDbSet.Setup(d => d.Add(It.IsAny<DigemidInventarioCuarentena>())).Callback<DigemidInventarioCuarentena>(_cuarentenas.Add);
         _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns(cuarentenasDbSet.Object);
 
+        _inventarios.Add(InventarioSucursal.Create(_sucursalId, _lote.Id, 5m).Value!);
+        _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(_inventarios.BuildMockDbSet().Object);
+
         _handler = new AislarLoteCuarentenaCommandHandler(_dbContextMock.Object, _currentUserMock.Object);
     }
 
     private AislarLoteCuarentenaCommand Command(Guid? loteId = null) =>
-        new(loteId ?? _lote.Id, 3m, "Producto vencido", "Retenido");
+        new(loteId ?? _lote.Id, 3m, "Producto vencido");
 
     [Fact]
     public async Task Handle_ShouldRecordSessionBranchEmployeeAndTime_WhenBatchExists()
@@ -70,5 +74,18 @@ public class AislarLoteCuarentenaCommandHandlerTests
         _ = result.IsFailure.Should().BeTrue();
         _ = result.Error.Code.Should().Be("Auth.Sucursal");
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenQuantityExceedsStockNotYetIsolated()
+    {
+        _ = (await _handler.Handle(Command(), CancellationToken.None)).IsSuccess.Should().BeTrue();
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        _ = result.IsFailure.Should().BeTrue();
+        _ = result.StatusCode.Should().Be(409);
+        _ = result.Error.Code.Should().Be("DigemidInventarioCuarentena.Cantidad.SinStock");
+        _ = _cuarentenas.Should().ContainSingle();
     }
 }

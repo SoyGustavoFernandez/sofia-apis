@@ -46,6 +46,7 @@ public static class AuditEventos
     public const string EmpleadoActualizar = "EMPLEADO_ACTUALIZAR";
     public const string EmpleadoEliminar = "EMPLEADO_ELIMINAR";
     public const string CuarentenaAislar = "CUARENTENA_AISLAR";
+    public const string CuarentenaResolver = "CUARENTENA_RESOLVER";
     public const string ActaDestruccion = "ACTA_DESTRUCCION";
     public const string VentaCrear = "VENTA_CREAR";
     public const string VentaCompletar = "VENTA_COMPLETAR";

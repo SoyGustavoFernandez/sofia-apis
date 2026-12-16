@@ -44,6 +44,7 @@ public sealed class DigemidInventarioCuarentenaConfiguration : IEntityTypeConfig
         _ = builder.Property(x => x.EstadoResolucion)
             .HasColumnName("Estado_Resolucion")
             .HasMaxLength(20)
+            .IsConcurrencyToken()
             .IsRequired();
 
         _ = builder.Property(x => x.EmpleadoRegistraId)

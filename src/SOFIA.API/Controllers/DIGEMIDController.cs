@@ -4,10 +4,13 @@ using SOFIA.Application.DIGEMID.Commands.CargaMasivaDigemid;
 using SOFIA.Application.DIGEMID.Commands.CreateDigemidProducto;
 using SOFIA.Application.DIGEMID.Commands.DeleteDigemidProducto;
 using SOFIA.Application.DIGEMID.Commands.GenerarActaDestruccion;
+using SOFIA.Application.DIGEMID.Commands.ResolverCuarentena;
 using SOFIA.Application.DIGEMID.Commands.UpdateDigemidProducto;
+using SOFIA.Application.DIGEMID.Queries.GetCuarentena;
 using SOFIA.Application.DIGEMID.Queries.GetDigemidCatalogo;
 using SOFIA.Application.DIGEMID.Queries.GetDigemidCatalogoById;
 using SOFIA.Application.DIGEMID.Queries.PreviewImportDigemid;
+using SOFIA.Domain.Enums;
 using SOFIA.Infrastructure.Excel;
 
 namespace SOFIA.Api.Controllers;
@@ -25,6 +28,49 @@ public class DigemidController(ISender sender, IExcelReaderService excelReader) 
         return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult();
     }
 
+    [HasPermission("DIGEMID", "ResolverCuarentena")]
+    [HttpPost("cuarentena/resolver")]
+    public async Task<IActionResult> ResolverCuarentena([FromBody] ResolverCuarentenaCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult();
+    }
+
+    [HasPermission("DIGEMID", "Leer")]
+    [HttpPost("cuarentena/exportar")]
+    public async Task<IActionResult> ExportarCuarentena([FromBody] CuarentenaExportRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new GetCuarentenaQuery(
+                request.SucursalId, request.EstadoResolucion, request.FechaInicio, request.FechaFin, 1, PaginationLimits.MaxPageSize,
+                request.ProductoNombre, request.NumeroLote, request.EsDevolucion),
+            cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return result.ToProblemResult();
+        }
+
+        if (result.Value.ExceedsExportLimit())
+        {
+            return ExportExtensions.TooManyRowsResult();
+        }
+
+        var estados = EstadoResolucionCuarentena.Validos.ToList();
+        var rows = result.Value.Items.Select(q => new object?[]
+        {
+            q.SucursalNombre,
+            q.ProductoNombre,
+            q.NumeroLote,
+            q.CantidadAislada,
+            q.MotivoAislamiento,
+            request.Origenes.ElementAtOrDefault(q.EsDevolucion ? 1 : 0),
+            request.Estados.ElementAtOrDefault(estados.IndexOf(q.EstadoResolucion)) ?? q.EstadoResolucion,
+            q.FechaIngresoCuarentena.ToString(request.DateFormat),
+        });
+        var bytes = ExcelTemplateGenerator.GenerateReport(request.Headers, rows);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "cuarentena.xlsx");
+    }
+
     [HasPermission("DIGEMID", "GenerarActaDestruccion")]
     [HttpPost("acta-destruccion")]
     public async Task<IActionResult> GenerarActaDestruccion([FromBody] GenerarActaDestruccionCommand request)
@@ -35,9 +81,9 @@ public class DigemidController(ISender sender, IExcelReaderService excelReader) 
 
     [HasPermission("DIGEMID", "Leer")]
     [HttpGet("cuarentena")]
-    public async Task<IActionResult> GetCuarentena([FromQuery] Guid? sucursalId, [FromQuery] string? estadoResolucion, [FromQuery] DateTime? fechaInicio, [FromQuery] DateTime? fechaFin, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+    public async Task<IActionResult> GetCuarentena([FromQuery] Guid? sucursalId, [FromQuery] string? estadoResolucion, [FromQuery] DateTime? fechaInicio, [FromQuery] DateTime? fechaFin, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, [FromQuery] string? productoNombre = null, [FromQuery] string? numeroLote = null, [FromQuery] bool? esDevolucion = null)
     {
-        var query = new Application.DIGEMID.Queries.GetCuarentena.GetCuarentenaQuery(sucursalId, estadoResolucion, fechaInicio, fechaFin, pageNumber, pageSize);
+        var query = new GetCuarentenaQuery(sucursalId, estadoResolucion, fechaInicio, fechaFin, pageNumber, pageSize, productoNombre, numeroLote, esDevolucion);
         var result = await sender.Send(query);
         return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult();
     }
@@ -161,6 +207,19 @@ public class DigemidController(ISender sender, IExcelReaderService excelReader) 
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "digemid-catalogo.xlsx");
     }
 }
+
+public record CuarentenaExportRequest(
+    [ExportHeaders] string[] Headers,
+    [ExportDateFormat] string DateFormat,
+    [ExportHeaders] string[] Origenes,
+    [ExportHeaders] string[] Estados,
+    Guid? SucursalId,
+    string? EstadoResolucion,
+    DateTime? FechaInicio,
+    DateTime? FechaFin,
+    string? ProductoNombre,
+    string? NumeroLote,
+    bool? EsDevolucion);
 
 public record DigemidCatalogoExportRequest(
     [ExportHeaders] string[] Headers,

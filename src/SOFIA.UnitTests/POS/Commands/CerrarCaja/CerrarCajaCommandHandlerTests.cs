@@ -16,6 +16,7 @@ public class CerrarCajaCommandHandlerTests
     private readonly List<VentaPago> _pagos = [];
     private readonly List<VentaReclamoSeguro> _reclamos = [];
     private readonly List<DevolucionCabecera> _devoluciones = [];
+    private readonly List<InventarioSucursal> _inventario = [];
 
     private readonly Guid _sucursalId = Guid.NewGuid();
     private readonly Guid _empleadoId = Guid.NewGuid();
@@ -39,6 +40,9 @@ public class CerrarCajaCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.DetallesVenta).Returns(_ventas.SelectMany(v => v.Detalles).ToList().BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Devoluciones).Returns(_devoluciones.BuildMockDbSet().Object);
 
+        _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(_inventario.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.CitasServicio).Returns(new List<CitaServicio>().BuildMockDbSet().Object);
+
         return new CerrarCajaCommandHandler(_dbContextMock.Object, _currentUserMock.Object);
     }
 
@@ -57,6 +61,30 @@ public class CerrarCajaCommandHandlerTests
         _ventas.Add(venta);
         _pagos.AddRange(ventaPagos);
         return venta;
+    }
+
+    [Fact]
+    public async Task Handle_ShouldVoidOnlyTheSalesParkedInThisSession_AndRestoreTheirStock()
+    {
+        var loteId = Guid.NewGuid();
+        var stock = InventarioSucursal.Create(_sucursalId, loteId, 7m).Value!;
+        _inventario.Add(stock);
+        Venta Aparcada(Guid sesionId)
+        {
+            return Venta.Create(_sucursalId, _empleadoId, null, sesionId, [DetalleVenta.Create(loteId, 3m, 10m, 1m).Value!], EstadoVenta.Pendiente).Value!;
+        }
+
+        var propia = Aparcada(_sesion.Id);
+        var deOtraCaja = Aparcada(Guid.NewGuid());
+        _ventas.AddRange([propia, deOtraCaja]);
+
+        var result = await CreateHandler().Handle(new CerrarCajaCommand(_sesion.Id, 100m), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+        _ = propia.Estado.Should().Be(EstadoVenta.Anulada);
+        _ = propia.SesionAnulacionId.Should().BeNull();
+        _ = deOtraCaja.Estado.Should().Be(EstadoVenta.Pendiente);
+        _ = stock.CantidadFisica.Should().Be(10m);
     }
 
     [Fact]

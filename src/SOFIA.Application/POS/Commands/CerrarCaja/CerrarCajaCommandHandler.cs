@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.POS.Common;
+using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
+using SOFIA.Domain.Enums;
 
 namespace SOFIA.Application.POS.Commands.CerrarCaja;
 
@@ -39,7 +41,35 @@ public class CerrarCajaCommandHandler(IApplicationDbContext dbContext, ICurrentU
             return Result.Failure<Guid>(result.Error);
         }
 
+        var anulacion = await AnularVentasEnEsperaAsync(sesion.Id, cancellationToken);
+        if (anulacion.IsFailure)
+        {
+            return Result.Failure<Guid>(anulacion.Error);
+        }
+
         _ = await dbContext.SaveChangesAsync(cancellationToken);
         return Result.Success(sesion.Id);
+    }
+
+    // Sales parked in this drawer and never collected give their stock and prescription use back
+    private async Task<Result> AnularVentasEnEsperaAsync(Guid sesionId, CancellationToken cancellationToken)
+    {
+        var enEspera = await dbContext.Ventas
+            .Include(v => v.Detalles)
+            .Where(v => v.SesionId == sesionId && v.Estado == EstadoVenta.Pendiente && !v.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        foreach (var venta in enEspera)
+        {
+            var anulada = venta.Anular("Venta en espera anulada al cerrar la caja");
+            if (anulada.IsFailure)
+            {
+                return anulada;
+            }
+
+            await VentaReposicion.ReponerAsync(dbContext, venta, cancellationToken);
+        }
+
+        return Result.Success();
     }
 }

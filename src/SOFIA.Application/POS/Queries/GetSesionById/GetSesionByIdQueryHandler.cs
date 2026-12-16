@@ -4,6 +4,7 @@ using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Enums;
 using SOFIA.Application.POS.Queries.GetSesiones;
 
 namespace SOFIA.Application.POS.Queries.GetSesionById;
@@ -39,6 +40,9 @@ public class GetSesionByIdQueryHandler(IApplicationDbContext context, ISucursalA
             return Result.Failure<SesionResumenDto>(Error.NotFound("SesionCaja.NotFound", "Cash session not found."), 404);
         }
 
-        return Result.Success(dto);
+        var ventasEnEspera = await context.Ventas
+            .CountAsync(v => v.SesionId == dto.Id && v.Estado == EstadoVenta.Pendiente && !v.IsDeleted, cancellationToken);
+
+        return Result.Success(dto with { VentasEnEspera = ventasEnEspera });
     }
 }

@@ -18,6 +18,10 @@ public record SesionResumenDto(
     decimal? MontoCierreCalculado,
     decimal? MontoCierreDeclarado,
     decimal? DiferenciaArqueo,
-    Domain.Enums.EstadoSesion EstadoSesion);
+    Domain.Enums.EstadoSesion EstadoSesion)
+{
+    // Only filled by the detail query, so the close screen can warn what it will void
+    public int VentasEnEspera { get; init; }
+}
 
 public record GetSesionesQuery(Guid? SucursalId, Domain.Enums.EstadoSesion? EstadoSesion, DateTime? FechaInicio, DateTime? FechaFin, int PageNumber = 1, int PageSize = 10, Guid? EmpleadoId = null) : IRequest<Result<PaginatedList<SesionResumenDto>>>;

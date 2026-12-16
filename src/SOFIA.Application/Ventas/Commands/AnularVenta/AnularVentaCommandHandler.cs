@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
@@ -81,16 +82,7 @@ public class AnularVentaCommandHandler(
         }
 
         // 4. Revertir Stock
-        foreach (var detalle in venta.Detalles)
-        {
-            var inventario = await context.LotesEnSucursal
-                .FirstOrDefaultAsync(x => x.LoteId == detalle.LoteId && x.SucursalId == sucursalId, cancellationToken);
-
-            inventario?.UpdateStock(inventario.CantidadFisica + detalle.CantidadVendida);
-        }
-
-        var citas = await context.CitasServicio.Where(c => c.VentaId == venta.Id).ToListAsync(cancellationToken);
-        citas.ForEach(c => c.AnularCobro());
+        await VentaReposicion.ReponerAsync(context, venta, cancellationToken);
 
         // 5. Guardar cambios
         _ = await context.SaveChangesAsync(cancellationToken);

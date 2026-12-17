@@ -102,7 +102,11 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
             return Result.Failure<Guid>(reembolsoResult.Error);
         }
 
-        await RestoreInventoryAsync(request.Detalles, venta, cancellationToken);
+        var reingresoResult = await RestoreInventoryAsync(request.Detalles, venta, cancellationToken);
+        if (reingresoResult.IsFailure)
+        {
+            return Result.Failure<Guid>(reingresoResult.Error);
+        }
 
         _ = dbContext.Devoluciones.Add(devolucion);
 
@@ -204,7 +208,7 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
         return Result.Success(domainDetalles);
     }
 
-    private async Task RestoreInventoryAsync(List<DevolucionDetalleDto> dtos, Venta venta, CancellationToken cancellationToken)
+    private async Task<Result> RestoreInventoryAsync(List<DevolucionDetalleDto> dtos, Venta venta, CancellationToken cancellationToken)
     {
         foreach (var dto in dtos)
         {
@@ -217,12 +221,16 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
             var inventario = await dbContext.LotesEnSucursal
                 .FirstOrDefaultAsync(i => i.SucursalId == venta.SucursalId && i.LoteId == ventaDetalle.LoteId, cancellationToken);
 
-            if (inventario != null)
+            if (inventario is null)
             {
-                inventario.AddStock(dto.CantidadDevuelta);
-                _ = dbContext.LotesEnSucursal.Update(inventario);
+                return Result.Failure(await StockSucursalErrors.SinRegistroAsync(dbContext, ventaDetalle.LoteId, cancellationToken));
             }
+
+            inventario.AddStock(dto.CantidadDevuelta);
+            _ = dbContext.LotesEnSucursal.Update(inventario);
         }
+
+        return Result.Success();
     }
 
     // Each quarantined line is recorded with its own quantity; being linked to a return it does not hold the rest of the lot

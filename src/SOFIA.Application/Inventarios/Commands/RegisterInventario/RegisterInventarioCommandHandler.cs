@@ -35,8 +35,8 @@ public class RegisterInventarioHandler(IApplicationDbContext context, ISucursalA
             return Result.Failure<Guid>(Error.NotFound("LoteInventario.NotFound", "The specified batch does not exist."), 404);
         }
 
-        // Direct adjustments are exempt so that expired or retained stock can still be written off
-        if (!request.EsAjusteDirecto)
+        // Writing off or registering an empty row adds no units, so expired or retained lots are allowed there
+        if (!request.EsAjusteDirecto && request.Cantidad > 0)
         {
             if (lote.EstaVencido(DateTimeOffset.UtcNow))
             {

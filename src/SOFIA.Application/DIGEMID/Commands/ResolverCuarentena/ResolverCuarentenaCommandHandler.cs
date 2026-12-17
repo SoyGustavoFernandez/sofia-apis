@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Ventas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
@@ -68,7 +69,12 @@ public class ResolverCuarentenaCommandHandler(IApplicationDbContext dbContext, I
             var inventario = await dbContext.LotesEnSucursal
                 .FirstOrDefaultAsync(i => i.SucursalId == sucursalId && i.LoteId == loteId, cancellationToken);
 
-            if (inventario is null || (!liberado && inventario.CantidadFisica < cantidad))
+            if (inventario is null)
+            {
+                return Result.Failure(await StockSucursalErrors.SinRegistroAsync(dbContext, loteId, cancellationToken));
+            }
+
+            if (!liberado && inventario.CantidadFisica < cantidad)
             {
                 return Result.Failure(Error.Conflict("DigemidInventarioCuarentena.StockInsuficiente", "The branch does not have enough stock of the batch."));
             }

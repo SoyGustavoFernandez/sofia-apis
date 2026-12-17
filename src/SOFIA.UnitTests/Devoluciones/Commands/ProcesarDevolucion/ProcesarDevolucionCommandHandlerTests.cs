@@ -417,10 +417,25 @@ public class ProcesarDevolucionCommandHandlerTests
     {
         var detalle = DetalleVenta.Create(Guid.NewGuid(), 5m, 10m, 8m).Value!;
         var venta = AgregarVentaEmitida(null, detalle);
+        _inventarios.Add(InventarioSucursal.Create(venta.SucursalId, detalle.LoteId, 0m).Value!);
 
         var result = await CreateHandler().Handle(Comando(venta.Id, new DevolucionDetalleDto(detalle.Id, 1m, DestinoDevolucion.Reingreso_Venta)), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _ = _cuarentenasAgregadas.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheLotHasNoStockRecord_ShouldRejectInsteadOfLosingTheUnits()
+    {
+        var detalle = DetalleVenta.Create(Guid.NewGuid(), 5m, 10m, 8m).Value!;
+        var venta = AgregarVentaEmitida(null, detalle);
+        _ = _dbContextMock.Setup(x => x.LotesInventario).Returns(new List<LoteInventario>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(x => x.Medicamentos).Returns(new List<Medicamento>().BuildMockDbSet().Object);
+
+        var result = await CreateHandler().Handle(Comando(venta.Id, new DevolucionDetalleDto(detalle.Id, 1m, DestinoDevolucion.Reingreso_Venta)), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Stock.SinRegistro");
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

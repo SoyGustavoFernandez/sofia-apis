@@ -88,6 +88,22 @@ public class CerrarCajaCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldRejectTheClose_WhenAParkedSaleLotHasNoStockRecord()
+    {
+        var medicamento = Medicamento.Create("COD-1", "Producto", Guid.NewGuid(), Guid.NewGuid(), CondicionVenta.VentaLibreOTC, 1m).Value!;
+        var lote = LoteInventario.Create(medicamento.Id, "L-SIN", null, DateTimeOffset.UtcNow.AddYears(1)).Value!;
+        _ = _dbContextMock.Setup(c => c.Medicamentos).Returns(new List<Medicamento> { medicamento }.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario> { lote }.BuildMockDbSet().Object);
+        _ventas.Add(Venta.Create(_sucursalId, _empleadoId, null, _sesion.Id, [DetalleVenta.Create(lote.Id, 3m, 10m, 1m).Value!], EstadoVenta.Pendiente).Value!);
+
+        var result = await CreateHandler().Handle(new CerrarCajaCommand(_sesion.Id, 100m), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Stock.SinRegistro");
+        _ = result.Error.Params!["lote"].Should().Be("L-SIN (Producto)");
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenSessionDoesNotExist()
     {
         var result = await CreateHandler().Handle(new CerrarCajaCommand(Guid.NewGuid(), 100m), CancellationToken.None);

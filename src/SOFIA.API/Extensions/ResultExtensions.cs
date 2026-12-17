@@ -18,6 +18,10 @@ public static class ResultExtensions
             Detail = result.Error.Message,
         };
         problemDetails.Extensions["code"] = result.Error.Code;
+        if (result.Error.Params is not null)
+        {
+            problemDetails.Extensions["params"] = result.Error.Params;
+        }
 
         return new ObjectResult(problemDetails) { StatusCode = result.StatusCode };
     }

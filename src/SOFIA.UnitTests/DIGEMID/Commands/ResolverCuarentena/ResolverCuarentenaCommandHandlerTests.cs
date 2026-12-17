@@ -105,6 +105,21 @@ public class ResolverCuarentenaCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldRejectNamingTheLot_WhenItHasNoStockRecord()
+    {
+        var registro = Registro(30m, deDevolucion: true);
+        var handler = Handler();
+        _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(new List<InventarioSucursal>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.LotesInventario).Returns(new List<LoteInventario>().BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.Medicamentos).Returns(new List<Medicamento>().BuildMockDbSet().Object);
+
+        var result = await handler.Handle(new ResolverCuarentenaCommand([registro.Id], EstadoResolucionCuarentena.Liberado, null), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Stock.SinRegistro");
+        _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_ShouldRejectARecordAlreadyResolved()
     {
         var registro = Registro(5m);

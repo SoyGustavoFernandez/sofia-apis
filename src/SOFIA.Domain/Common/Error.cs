@@ -2,6 +2,9 @@ namespace SOFIA.Domain.Common;
 
 public record Error(string Code, string Message, ErrorType Type)
 {
+    // Values the client needs to fill its translated message
+    public IReadOnlyDictionary<string, string>? Params { get; init; }
+
     public static readonly Error None = new(string.Empty, string.Empty, ErrorType.Failure);
 
     public static Error Failure(string code, string message) => new(code, message, ErrorType.Failure);

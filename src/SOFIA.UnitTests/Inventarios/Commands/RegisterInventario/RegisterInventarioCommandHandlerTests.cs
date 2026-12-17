@@ -98,6 +98,18 @@ public class RegisterInventarioCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldAllowAnEmptyRow_ForAnExpiredAndRetainedLot()
+    {
+        ExpireLote();
+        AddCuarentena(EstadoResolucionCuarentena.Retenido);
+        var handler = CreateHandler();
+
+        var result = await handler.Handle(new RegisterInventarioCommand(_sucursal.Id, _lote.Id, 0), CancellationToken.None);
+
+        _ = result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnValidation_WhenLoteIsRetainedInQuarantine()
     {
         AddCuarentena(EstadoResolucionCuarentena.Retenido);

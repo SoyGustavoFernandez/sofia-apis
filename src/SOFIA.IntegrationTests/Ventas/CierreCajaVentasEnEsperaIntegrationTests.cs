@@ -45,4 +45,27 @@ public class CierreCajaVentasEnEsperaIntegrationTests : BaseIntegrationTest
         _ = (await DbContext.LotesEnSucursal.SingleAsync(i => i.LoteId == lote.Id)).CantidadFisica.Should().Be(100m);
         _ = (await Sender.Send(new GetSesionByIdQuery(sesion.Id))).Value!.VentasEnEspera.Should().Be(0);
     }
+
+    [Fact]
+    public async Task CerrarCaja_ShouldRefuseAndNameTheLot_WhenItsStockRecordIsGone()
+    {
+        var (sucursalId, empleadoId) = await _seeder.SeedSucursalAsync();
+        var medicamento = await _seeder.SeedMedicamentoAsync("Paracetamol sin registro");
+        var lote = await _seeder.SeedLoteAsync(medicamento.Id, sucursalId, 90m);
+        var sesion = await _seeder.SeedSesionAbiertaAsync(sucursalId, empleadoId);
+        _ = DbContext.Ventas.Add(Venta.Create(sucursalId, empleadoId, null, sesion.Id, [DetalleVenta.Create(lote.Id, 4m, 10m, 8m).Value!], EstadoVenta.Pendiente).Value!);
+        _ = await DbContext.SaveChangesAsync();
+        _ = await DbContext.LotesEnSucursal.Where(i => i.LoteId == lote.Id).ExecuteDeleteAsync();
+        DbContext.ChangeTracker.Clear();
+        CurrentUser.Sucursal = sucursalId;
+        CurrentUser.Empleado = empleadoId;
+
+        var cierre = await Sender.Send(new CerrarCajaCommand(sesion.Id, 100m));
+
+        _ = cierre.Error.Code.Should().Be("Stock.SinRegistro");
+        _ = cierre.Error.Params!["lote"].Should().Be($"{lote.NumeroLoteMfr} ({medicamento.NombreComercial})");
+        DbContext.ChangeTracker.Clear();
+        _ = (await DbContext.Ventas.SingleAsync(v => v.SesionId == sesion.Id)).Estado.Should().Be(EstadoVenta.Pendiente);
+        _ = (await DbContext.POSSesionesCaja.SingleAsync(s => s.Id == sesion.Id)).EstadoSesion.Should().Be(EstadoSesion.Abierta);
+    }
 }

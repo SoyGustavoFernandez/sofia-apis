@@ -43,6 +43,12 @@ public class ActualizarVentaPendienteCommandHandlerTests
     private void SetupMocks(List<Venta> ventas, List<InventarioSucursal> inventario, List<DigemidInventarioCuarentena>? cuarentenas = null, CondicionVenta condicionVenta = CondicionVenta.VentaLibreOTC, List<RecetaMedica>? recetas = null, bool exigirRegistroReceta = false)
     {
         _ = _dbContextMock.Setup(c => c.Ventas).Returns(ventas.BuildMockDbSet().Object);
+        // The parked line's lot has its branch row, as in a real branch
+        if (inventario.TrueForAll(i => i.LoteId != _loteOriginalId))
+        {
+            inventario.Add(InventarioSucursal.Create(_sucursalId, _loteOriginalId, 0).Value!);
+        }
+
         _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(inventario.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.DigemidInventarioCuarentena).Returns((cuarentenas ?? []).BuildMockDbSet().Object);
 

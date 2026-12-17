@@ -67,7 +67,11 @@ public class CerrarCajaCommandHandler(IApplicationDbContext dbContext, ICurrentU
                 return anulada;
             }
 
-            await VentaReposicion.ReponerAsync(dbContext, venta, cancellationToken);
+            var reposicion = await VentaReposicion.ReponerAsync(dbContext, venta, cancellationToken);
+            if (reposicion.IsFailure)
+            {
+                return reposicion;
+            }
         }
 
         return Result.Success();

@@ -82,7 +82,11 @@ public class AnularVentaCommandHandler(
         }
 
         // 4. Revertir Stock
-        await VentaReposicion.ReponerAsync(context, venta, cancellationToken);
+        var reposicion = await VentaReposicion.ReponerAsync(context, venta, cancellationToken);
+        if (reposicion.IsFailure)
+        {
+            return reposicion;
+        }
 
         // 5. Guardar cambios
         _ = await context.SaveChangesAsync(cancellationToken);

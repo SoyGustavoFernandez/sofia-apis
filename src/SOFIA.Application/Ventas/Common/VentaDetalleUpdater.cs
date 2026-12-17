@@ -25,7 +25,12 @@ public static class VentaDetalleUpdater
             var inventario = await context.LotesEnSucursal
                 .FirstOrDefaultAsync(x => x.LoteId == detalle.LoteId && x.SucursalId == sucursalId, cancellationToken);
 
-            inventario?.UpdateStock(inventario.CantidadFisica + detalle.CantidadVendida);
+            if (inventario is null)
+            {
+                return Result.Failure<bool>(await StockSucursalErrors.SinRegistroAsync(context, detalle.LoteId, cancellationToken));
+            }
+
+            inventario.UpdateStock(inventario.CantidadFisica + detalle.CantidadVendida);
         }
 
         var nuevosResult = await VentaDetalleFactory.BuildAsync(context, nuevosDtos, sucursalId, clienteId, venta.Id, exigirRegistroReceta, cancellationToken);

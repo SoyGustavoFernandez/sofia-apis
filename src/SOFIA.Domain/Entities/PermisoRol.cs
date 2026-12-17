@@ -16,7 +16,8 @@ public sealed class PermisoRol : BaseEntity
     public static Result<PermisoRol> Create(
         Guid rolId,
         string moduloSistema,
-        string accion)
+        string accion,
+        Guid? tenantId = null)
     {
         if (rolId == Guid.Empty)
         {
@@ -37,7 +38,8 @@ public sealed class PermisoRol : BaseEntity
         {
             RolId = rolId,
             ModuloSistema = moduloSistema,
-            Accion = accion
+            Accion = accion,
+            TenantId = tenantId
         });
     }
 }

@@ -18,7 +18,8 @@ public class RegistrarEmpresaCommandHandler(
     IPasswordHasher passwordHasher,
     IJwtProvider jwtProvider,
     INuevaEmpresaNotifier notifier,
-    ICurrentUser currentUser) : IRequestHandler<RegistrarEmpresaCommand, Result<LoginResult>>
+    ICurrentUser currentUser,
+    IPermissionCatalog permissionCatalog) : IRequestHandler<RegistrarEmpresaCommand, Result<LoginResult>>
 {
     private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
 
@@ -59,6 +60,7 @@ public class RegistrarEmpresaCommandHandler(
         cuenta.AddRol(rolAdmin);
 
         _ = context.Roles.Add(rolAdmin);
+        AddRolesBase(context, empresa.Id, permissionCatalog.All);
         _ = context.Empresas.Add(empresa);
         _ = context.Sucursales.Add(sucursal);
         _ = context.Empleados.Add(empleado);
@@ -84,6 +86,20 @@ public class RegistrarEmpresaCommandHandler(
 
         var accessToken = jwtProvider.Generate(cuenta, empresa.Id, sucursal.Id);
         return Result.Success(new LoginResult(accessToken, rawToken, expiry), 201);
+    }
+
+    private static void AddRolesBase(IApplicationDbContext context, Guid empresaId, IReadOnlyList<(string Module, string Action)> catalogo)
+    {
+        // Anonymous sign-up has no tenant in context, so each role and permission names its company explicitly
+        foreach (var definicion in RolesBase.Crear(catalogo))
+        {
+            var rol = Rol.Create(definicion.Nombre, definicion.Descripcion, definicion.NivelJerarquia, empresaId).Value!;
+            _ = context.Roles.Add(rol);
+            foreach (var (modulo, accion) in definicion.Permisos)
+            {
+                _ = context.PermisosRol.Add(PermisoRol.Create(rol.Id, modulo, accion, empresaId).Value!);
+            }
+        }
     }
 
     private static Result<(Empresa, Sucursal, Empleado, Cuenta, Rol)> CreateEntityChain(RegistrarEmpresaCommand request, IPasswordHasher passwordHasher)

@@ -14,6 +14,9 @@ public class RegistrarEmpresaCommandHandlerTests
     private readonly Mock<IPasswordHasher> _passwordHasherMock = new();
     private readonly Mock<IJwtProvider> _jwtProviderMock = new();
     private readonly Mock<INuevaEmpresaNotifier> _notifierMock = new();
+    private readonly Mock<IPermissionCatalog> _catalogMock = new();
+    private readonly List<Rol> _roles = [];
+    private readonly List<PermisoRol> _permisos = [];
     private readonly List<AuditoriaEventoSeguridad> _eventos = [];
     private readonly RegistrarEmpresaCommandHandler _handler;
 
@@ -27,13 +30,22 @@ public class RegistrarEmpresaCommandHandlerTests
             .Setup(j => j.Generate(It.IsAny<Cuenta>(), It.IsAny<Guid?>(), It.IsAny<Guid?>()))
             .Returns(FakeToken);
 
+        _ = _catalogMock.Setup(c => c.All).Returns(Catalogo);
+
         _handler = new RegistrarEmpresaCommandHandler(
             _dbContextMock.Object,
             _passwordHasherMock.Object,
             _jwtProviderMock.Object,
             _notifierMock.Object,
-            new Mock<ICurrentUser>().Object);
+            new Mock<ICurrentUser>().Object,
+            _catalogMock.Object);
     }
+
+    private static readonly (string Module, string Action)[] Catalogo =
+    [
+        ("Ventas", "Leer"), ("Ventas", "Crear"), ("Ventas", "Anular"), ("Pacientes", "Leer"),
+        ("Seguridad", "Leer"), ("Seguridad", "Crear"), ("Empresas", "Leer"), ("Empresas", "Actualizar"), ("Auditoria", "AnonimizarDatos"),
+    ];
 
     private void SetupEmptyContext()
     {
@@ -57,8 +69,12 @@ public class RegistrarEmpresaCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.Empleados).Returns(empleadosDbSet.Object);
 
         var rolesDbSet = new List<Rol>().BuildMockDbSet();
-        _ = rolesDbSet.Setup(d => d.Add(It.IsAny<Rol>()));
+        _ = rolesDbSet.Setup(d => d.Add(It.IsAny<Rol>())).Callback<Rol>(_roles.Add);
         _ = _dbContextMock.Setup(c => c.Roles).Returns(rolesDbSet.Object);
+
+        var permisosDbSet = new List<PermisoRol>().BuildMockDbSet();
+        _ = permisosDbSet.Setup(d => d.Add(It.IsAny<PermisoRol>())).Callback<PermisoRol>(_permisos.Add);
+        _ = _dbContextMock.Setup(c => c.PermisosRol).Returns(permisosDbSet.Object);
 
         var refreshTokensDbSet = new List<RefreshToken>().BuildMockDbSet();
         _ = refreshTokensDbSet.Setup(d => d.Add(It.IsAny<RefreshToken>()));
@@ -172,7 +188,7 @@ public class RegistrarEmpresaCommandHandlerTests
         _dbContextMock.Verify(c => c.Sucursales.Add(It.IsAny<Sucursal>()), Times.Once);
         _dbContextMock.Verify(c => c.Empleados.Add(It.IsAny<Empleado>()), Times.Once);
         _dbContextMock.Verify(c => c.Cuentas.Add(It.IsAny<Cuenta>()), Times.Once);
-        _dbContextMock.Verify(c => c.Roles.Add(It.IsAny<Rol>()), Times.Once);
+        _dbContextMock.Verify(c => c.Roles.Add(It.Is<Rol>(r => r.NombreRol == "Admin")), Times.Once);
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -184,7 +200,7 @@ public class RegistrarEmpresaCommandHandlerTests
         Rol? capturedRol = null;
         Cuenta? capturedCuenta = null;
         _ = _dbContextMock.Setup(c => c.Empresas.Add(It.IsAny<Empresa>())).Callback<Empresa>(e => capturedEmpresa = e);
-        _ = _dbContextMock.Setup(c => c.Roles.Add(It.IsAny<Rol>())).Callback<Rol>(r => capturedRol = r);
+        _ = _dbContextMock.Setup(c => c.Roles.Add(It.IsAny<Rol>())).Callback<Rol>(r => capturedRol = r.NombreRol == "Admin" ? r : capturedRol);
         _ = _dbContextMock.Setup(c => c.Cuentas.Add(It.IsAny<Cuenta>())).Callback<Cuenta>(c => capturedCuenta = c);
 
         _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
@@ -193,6 +209,58 @@ public class RegistrarEmpresaCommandHandlerTests
         _ = capturedRol!.NombreRol.Should().Be("Admin");
         _ = capturedRol.TenantId.Should().Be(capturedEmpresa!.Id);
         _ = capturedCuenta!.Roles.Should().ContainSingle().Which.Should().BeSameAs(capturedRol);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateTheBaseRolesScopedToNewCompany_WhenSuccessful()
+    {
+        SetupEmptyContext();
+        Empresa? capturedEmpresa = null;
+        _ = _dbContextMock.Setup(c => c.Empresas.Add(It.IsAny<Empresa>())).Callback<Empresa>(e => capturedEmpresa = e);
+
+        _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
+
+        _ = _roles.Select(r => r.NombreRol).Should().BeEquivalentTo("Admin", "Gerente", "Farmaceutico", "Tecnico", "Cajero", "Auditor");
+        _ = _roles.Should().OnlyContain(r => r.TenantId == capturedEmpresa!.Id);
+        _ = _permisos.Should().NotBeEmpty().And.OnlyContain(p => p.TenantId == capturedEmpresa!.Id);
+        _ = _permisos.Select(p => p.RolId).Distinct().Should().OnlyContain(id => _roles.Any(r => r.Id == id && r.NombreRol != "Admin"));
+    }
+
+    [Fact]
+    public async Task Handle_ShouldGiveTheCashierSalesButNotVoidingNorSecurity_WhenSuccessful()
+    {
+        SetupEmptyContext();
+
+        _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
+
+        var cajero = _roles.Single(r => r.NombreRol == "Cajero");
+        var permisos = _permisos.Where(p => p.RolId == cajero.Id).Select(p => (p.ModuloSistema, p.Accion)).ToList();
+        _ = permisos.Should().Contain([("Ventas", "Crear"), ("POS", "AperturarCaja"), ("Pacientes", "Crear")]);
+        _ = permisos.Should().NotContain(("Ventas", "Anular")).And.NotContain(p => p.ModuloSistema == "Seguridad");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldGiveTheManagerEverythingButSecurityAndCompanyEdit_WhenSuccessful()
+    {
+        SetupEmptyContext();
+
+        _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
+
+        var gerente = _roles.Single(r => r.NombreRol == "Gerente");
+        var permisos = _permisos.Where(p => p.RolId == gerente.Id).Select(p => (p.ModuloSistema, p.Accion)).ToList();
+        _ = permisos.Should().BeEquivalentTo([("Ventas", "Leer"), ("Ventas", "Crear"), ("Ventas", "Anular"), ("Pacientes", "Leer"), ("Empresas", "Leer")]);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldGiveTheAuditorOnlyReadsOutsideSecurity_WhenSuccessful()
+    {
+        SetupEmptyContext();
+
+        _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
+
+        var auditor = _roles.Single(r => r.NombreRol == "Auditor");
+        var permisos = _permisos.Where(p => p.RolId == auditor.Id).Select(p => (p.ModuloSistema, p.Accion)).ToList();
+        _ = permisos.Should().BeEquivalentTo([("Ventas", "Leer"), ("Pacientes", "Leer"), ("Empresas", "Leer")]);
     }
 
     [Fact]
@@ -208,7 +276,7 @@ public class RegistrarEmpresaCommandHandlerTests
         _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
 
         _ = capturedCuenta!.Roles.Should().NotContain(adminGlobal);
-        rolesDbSet.Verify(d => d.Add(It.Is<Rol>(r => r != adminGlobal)), Times.Once);
+        rolesDbSet.Verify(d => d.Add(It.Is<Rol>(r => r != adminGlobal && r.NombreRol == "Admin")), Times.Once);
     }
 
     [Fact]

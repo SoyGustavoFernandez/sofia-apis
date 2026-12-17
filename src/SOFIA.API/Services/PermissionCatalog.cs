@@ -14,5 +14,7 @@ public sealed class PermissionCatalog : IPermissionCatalog
                 .Concat(m.GetCustomAttributes<HasPermissionOrPlataformaAttribute>().Select(a => (a.Module, a.Action)))))
         .Distinct()];
 
+    public IReadOnlyList<(string Module, string Action)> All => Pairs;
+
     public bool Exists(string modulo, string accion) => Pairs.Contains((modulo, accion));
 }

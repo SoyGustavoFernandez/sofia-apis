@@ -50,4 +50,11 @@ public static class AuditEventos
     public const string ActaDestruccion = "ACTA_DESTRUCCION";
     public const string VentaCrear = "VENTA_CREAR";
     public const string VentaCompletar = "VENTA_COMPLETAR";
+
+    // Every defined event type, so the audit screen can offer them as a filter
+    public static IReadOnlyList<string> Todos { get; } = [.. typeof(AuditEventos)
+        .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+        .Where(f => f.IsLiteral)
+        .Select(f => (string)f.GetRawConstantValue()!)
+        .Order()];
 }

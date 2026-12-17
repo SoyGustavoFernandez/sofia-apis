@@ -22,15 +22,24 @@ public class RolesBaseIntegrationTests(SofiaWebAppFactory factory) : BaseIntegra
     }
 
     [Fact]
-    public void Crear_ShouldKeepSecurityAndCompanyEditingForAdminOnly()
+    public void Crear_ShouldKeepSecurityAndCompanyEditingForAdminOnlyAndAuditReadForTheAuditor()
     {
         var roles = RolesBase.Crear(PermissionCatalog.Pairs);
 
         foreach (var rol in roles)
         {
-            _ = rol.Permisos.Should().NotContain(p => p.Module == "Seguridad" || p.Module == "Auditoria", because: rol.Nombre);
+            _ = rol.Permisos.Should().NotContain(p => p.Module == "Seguridad", because: rol.Nombre);
+            _ = rol.Permisos.Should().NotContain(p => p.Module == "Auditoria" && (rol.Nombre != "Auditor" || p.Action != "Leer"), because: rol.Nombre);
             _ = rol.Permisos.Should().NotContain(("Empresas", "Actualizar"), because: rol.Nombre);
         }
+    }
+
+    [Fact]
+    public void Crear_ShouldLetTheAuditorReadTheAuditTrail()
+    {
+        var auditor = RolesBase.Crear(PermissionCatalog.Pairs).Single(r => r.Nombre == "Auditor");
+
+        _ = auditor.Permisos.Should().Contain(("Auditoria", "Leer"));
     }
 
     [Fact]

@@ -1,0 +1,37 @@
+# Proposes updates as pull requests; majors are left for manual upgrades
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories:
+      - /src/SOFIA.API
+      - /src/SOFIA.DbUp
+      - /src/SOFIA.PresidioAPI
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      nuget-minor-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: pip
+    directory: /src/SOFIA.PresidioAPI
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      pip-minor-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

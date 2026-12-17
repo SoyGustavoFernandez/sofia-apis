@@ -21,7 +21,7 @@ public sealed class Empresa : BaseEntity
     public DateTimeOffset FechaInicioTrial { get; private set; }
     public DateTimeOffset FechaVencimiento { get; private set; }
 
-    // Off by default and changed only in the database: when on, simple-prescription products also need a registered prescription
+    // Off by default: when on, simple-prescription products also need a registered prescription
     public bool ExigirRegistroReceta { get; private set; }
 
     // AI prescription reading sends the image to Google, so it stays off until a company admin accepts that
@@ -95,6 +95,8 @@ public sealed class Empresa : BaseEntity
         empresa.TenantId = empresa.Id;
         return Result.Success(empresa);
     }
+
+    public void CambiarExigirRegistroReceta(bool exigir) => ExigirRegistroReceta = exigir;
 
     public Result Update(string nombre, string? ruc)
     {

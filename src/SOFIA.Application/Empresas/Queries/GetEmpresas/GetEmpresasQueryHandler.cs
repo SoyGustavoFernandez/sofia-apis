@@ -51,7 +51,8 @@ public class GetEmpresasQueryHandler(IApplicationDbContext context, ICurrentUser
             e.FechaInicioTrial,
             e.FechaVencimiento,
             e.EstaVigente,
-            e.Sucursales.Count(s => !s.IsDeleted))).ToList();
+            e.Sucursales.Count(s => !s.IsDeleted),
+            e.ExigirRegistroReceta)).ToList();
 
         return Result.Success(new PaginatedList<EmpresaDto>(dtos, paginatedEntities.TotalCount, paginatedEntities.PageNumber, request.PageSize));
     }

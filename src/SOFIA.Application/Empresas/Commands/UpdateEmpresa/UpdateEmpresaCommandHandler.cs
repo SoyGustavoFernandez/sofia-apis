@@ -40,6 +40,11 @@ public class UpdateEmpresaCommandHandler(IApplicationDbContext context)
             return result;
         }
 
+        if (request.ExigirRegistroReceta is { } exigir)
+        {
+            empresa.CambiarExigirRegistroReceta(exigir);
+        }
+
         _ = await context.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

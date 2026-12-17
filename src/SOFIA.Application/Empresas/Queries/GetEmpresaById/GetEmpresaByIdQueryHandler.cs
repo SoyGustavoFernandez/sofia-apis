@@ -26,6 +26,7 @@ public class GetEmpresaByIdQueryHandler(IApplicationDbContext context, ICurrentU
                 empresa.FechaInicioTrial,
                 empresa.FechaVencimiento,
                 empresa.EstaVigente,
-                empresa.Sucursales.Count(s => !s.IsDeleted)));
+                empresa.Sucursales.Count(s => !s.IsDeleted),
+                empresa.ExigirRegistroReceta));
     }
 }

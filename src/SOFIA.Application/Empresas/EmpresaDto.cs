@@ -10,5 +10,6 @@ public record EmpresaDto(
     DateTimeOffset FechaInicioTrial,
     DateTimeOffset FechaVencimiento,
     bool EstaVigente,
-    int CantidadSucursales
+    int CantidadSucursales,
+    bool ExigirRegistroReceta
 );

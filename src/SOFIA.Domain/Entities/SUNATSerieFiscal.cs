@@ -11,7 +11,7 @@ public sealed partial class SunatSerieFiscal : BaseEntity
 
     // Document types a branch can configure series for
     public static readonly IReadOnlyList<TipoComprobante> TiposConfigurables =
-        [TipoComprobante.Boleta, TipoComprobante.Factura, TipoComprobante.NotaCredito, TipoComprobante.Proforma];
+        [TipoComprobante.Boleta, TipoComprobante.Factura, TipoComprobante.NotaCredito];
 
     private SunatSerieFiscal() { }
 
@@ -41,8 +41,7 @@ public sealed partial class SunatSerieFiscal : BaseEntity
             TipoComprobante.Boleta => prefijo[0] == 'B',
             TipoComprobante.Factura => prefijo[0] == 'F',
             TipoComprobante.NotaCredito => prefijo[0] is 'B' or 'F',
-            TipoComprobante.Proforma => true,
-            TipoComprobante.Ticket or TipoComprobante.NotaDebito => false,
+            TipoComprobante.Ticket or TipoComprobante.NotaDebito or TipoComprobante.Proforma => false,
             _ => false
         };
     }

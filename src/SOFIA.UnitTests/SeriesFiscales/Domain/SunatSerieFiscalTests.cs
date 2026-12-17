@@ -16,8 +16,7 @@ public class SunatSerieFiscalTests
     [InlineData(TipoComprobante.NotaCredito, "BC01", true)]
     [InlineData(TipoComprobante.NotaCredito, "FC01", true)]
     [InlineData(TipoComprobante.NotaCredito, "PC01", false)]
-    [InlineData(TipoComprobante.Proforma, "P001", true)]
-    [InlineData(TipoComprobante.Proforma, "0001", true)]
+    [InlineData(TipoComprobante.Proforma, "P001", false)]
     [InlineData(TipoComprobante.Boleta, "b001", false)]
     [InlineData(TipoComprobante.Boleta, "B01", false)]
     [InlineData(TipoComprobante.Boleta, "B0001", false)]
@@ -37,6 +36,7 @@ public class SunatSerieFiscalTests
     [Theory]
     [InlineData(TipoComprobante.Ticket)]
     [InlineData(TipoComprobante.NotaDebito)]
+    [InlineData(TipoComprobante.Proforma)]
     public void Create_ShouldFail_WhenTypeIsNotConfigurable(TipoComprobante tipo)
     {
         var result = SunatSerieFiscal.Create(_sucursalId, tipo, "T001", 0, SunatSerieFiscal.EstadoActiva);

@@ -41,7 +41,6 @@ public class CreateSerieFiscalCommandValidatorTests
     [InlineData(TipoComprobante.Factura, "F001")]
     [InlineData(TipoComprobante.NotaCredito, "BC01")]
     [InlineData(TipoComprobante.NotaCredito, "FC01")]
-    [InlineData(TipoComprobante.Proforma, "PR01")]
     public void Validate_ShouldPass_WhenPrefixMatchesType(TipoComprobante tipo, string prefijo) =>
         _ = _validator.Validate(ValidCommand() with { TipoComprobante = tipo, PrefijoSerie = prefijo }).IsValid.Should().BeTrue();
 
@@ -58,6 +57,7 @@ public class CreateSerieFiscalCommandValidatorTests
     [Theory]
     [InlineData(TipoComprobante.Ticket)]
     [InlineData(TipoComprobante.NotaDebito)]
+    [InlineData(TipoComprobante.Proforma)]
     public void Validate_ShouldFail_WhenTypeIsNotConfigurable(TipoComprobante tipo)
     {
         var result = _validator.Validate(ValidCommand() with { TipoComprobante = tipo });

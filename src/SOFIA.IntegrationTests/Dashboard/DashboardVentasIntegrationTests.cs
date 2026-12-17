@@ -47,9 +47,10 @@ public class DashboardVentasIntegrationTests : BaseIntegrationTest
 
         _ = result.IsSuccess.Should().BeTrue();
         var dto = result.Value!;
-        _ = dto.Hoy.Should().Be(new VentasDiaDto(_hoy, 150m, 4));
-        _ = dto.TicketPromedio.Should().Be(37.5m);
-        _ = dto.Mias.Should().Be(new VentasDiaDto(_hoy, 150m, 4));
+        _ = dto.Hoy.Should().Be(new VentasDiaDto(_hoy, 90m, 3), because: "a sale returned in full is reported apart");
+        _ = dto.DevueltasHoy.Should().Be(new VentasDiaDto(_hoy, 60m, 1));
+        _ = dto.TicketPromedio.Should().Be(30m);
+        _ = dto.Mias.Should().Be(new VentasDiaDto(_hoy, 90m, 3));
         _ = dto.Pendientes.Should().Be(new VentasPendientesDto(2, 60m));
         _ = dto.PorMetodoPago.Should().Equal(
             new VentaMetodoPagoDto(MetodoPago.Efectivo, 45m),
@@ -159,11 +160,11 @@ public class DashboardVentasIntegrationTests : BaseIntegrationTest
         var result = await Sender.Send(new GetDashboardVentasQuery(_hoy));
 
         var top = result.Value!.TopProductos;
-        _ = top.Select(p => p.Unidades).Should().Equal(6m, 5m, 5m, 4m, 3m);
-        _ = top.Select(p => p.Monto).Should().Equal(60m, 50m, 50m, 40m, 30m);
-        _ = top[0].Should().Be(new TopProductoDto(lotes[5].ProductoId, "Top 6", 6m, 60m));
-        _ = top.Skip(1).Take(2).Select(p => p.Nombre).Should().BeEquivalentTo("Top 2", "Top 5");
-        _ = top.Skip(3).Select(p => p.Nombre).Should().Equal("Top 4", "Top 3");
+        _ = top.Select(p => p.Unidades).Should().Equal(5m, 5m, 4m, 3m, 1m);
+        _ = top.Select(p => p.Monto).Should().Equal(50m, 50m, 40m, 30m, 10m);
+        _ = top.Take(2).Select(p => p.Nombre).Should().BeEquivalentTo("Top 2", "Top 5");
+        _ = top.Skip(2).Select(p => p.Nombre).Should().Equal("Top 4", "Top 3", "Top 1");
+        _ = top.Select(p => p.ProductoId).Should().NotContain(lotes[5].ProductoId, because: "a sale returned in full does not count as sold");
     }
 
     [Fact]

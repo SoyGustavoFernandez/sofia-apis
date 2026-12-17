@@ -11,4 +11,5 @@ public record DashboardVentasDto(
     VentasPendientesDto Pendientes,
     List<VentaSucursalDto> PorSucursal,
     List<VentasDiaDto> Tendencia7Dias,
-    List<TopProductoDto> TopProductos);
+    List<TopProductoDto> TopProductos,
+    VentasDiaDto DevueltasHoy);

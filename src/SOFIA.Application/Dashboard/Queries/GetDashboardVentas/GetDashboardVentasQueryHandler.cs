@@ -27,11 +27,15 @@ public class GetDashboardVentasQueryHandler(IApplicationDbContext context, ISucu
             .AsNoTracking()
             .Where(v => ids.Contains(v.SucursalId) && v.Estado != EstadoVenta.Anulada && v.Estado != EstadoVenta.Pendiente);
 
+        // Fully returned sales leave the sold figures and are reported apart, so the card matches the list it links to
+        var vendidas = cobradas.Where(v => v.Estado != EstadoVenta.Devuelta);
+        var devueltas = cobradas.Where(v => v.Estado == EstadoVenta.Devuelta);
+
         var tendencia = new List<VentasDiaDto>(DiasTendencia);
         List<ResumenSucursal> hoyPorSucursal = [];
         foreach (var ventana in ventanas)
         {
-            hoyPorSucursal = await ResumirPorSucursalAsync(EnVentana(cobradas, ventana), cancellationToken);
+            hoyPorSucursal = await ResumirPorSucursalAsync(EnVentana(vendidas, ventana), cancellationToken);
             tendencia.Add(Totalizar(ventana, hoyPorSucursal));
         }
 
@@ -49,12 +53,13 @@ public class GetDashboardVentasQueryHandler(IApplicationDbContext context, ISucu
             hoy,
             ayer,
             hoy.Comprobantes == 0 ? 0m : Math.Round(hoy.Monto / hoy.Comprobantes, 2),
-            await GetMiasAsync(EnVentana(cobradas, ventanaHoy), ventanaHoy, cancellationToken),
+            await GetMiasAsync(EnVentana(vendidas, ventanaHoy), ventanaHoy, cancellationToken),
             await GetPorMetodoPagoAsync(EnVentana(cobradas, ventanaHoy), cancellationToken),
             new VentasPendientesDto(pendientes.Sum(p => p.Comprobantes), pendientes.Sum(p => p.Monto)),
             scope.MultiSucursal ? PorSucursal(scope, hoyPorSucursal) : [],
             tendencia,
-            await GetTopProductosAsync(cobradas, ventanas[0], ventanaHoy, cancellationToken));
+            await GetTopProductosAsync(vendidas, ventanas[0], ventanaHoy, cancellationToken),
+            Totalizar(ventanaHoy, await ResumirPorSucursalAsync(EnVentana(devueltas, ventanaHoy), cancellationToken)));
 
         return Result.Success(dto);
     }

@@ -100,7 +100,7 @@ public class DashboardCajaDevolucionesIntegrationTests : BaseIntegrationTest
     }
 
     [Fact]
-    public async Task Devoluciones_ShouldCountTodaysReturnsOfTheOwnBranchAndKeepTheSalesGross_WhenReturnsArePartialAndFull()
+    public async Task Devoluciones_ShouldCountTodaysReturnsOfTheOwnBranchAndReportFullyReturnedSalesApart_WhenReturnsArePartialAndFull()
     {
         var (SucursalA, EmpleadoA, Parcial, Total) = await SeedDevolucionesAsync();
         CurrentUser.Sucursal = SucursalA;
@@ -112,7 +112,10 @@ public class DashboardCajaDevolucionesIntegrationTests : BaseIntegrationTest
         _ = devoluciones.Value.Should().Be(new DashboardDevolucionesDto(2, 30m));
         _ = Parcial.Estado.Should().Be(EstadoVenta.Completada);
         _ = Total.Estado.Should().Be(EstadoVenta.Devuelta);
-        _ = ventas.Value!.Hoy.Should().Be(new VentasDiaDto(_hoy, 60m, 2), because: "returns never reduce the gross amount sold");
+        var dto = ventas.Value!;
+        _ = dto.Hoy.Comprobantes.Should().Be(1, because: "a partial return keeps the sale as sold");
+        _ = dto.DevueltasHoy.Comprobantes.Should().Be(1);
+        _ = (dto.Hoy.Monto + dto.DevueltasHoy.Monto).Should().Be(60m, because: "returns never reduce the gross amount");
     }
 
     [Fact]

@@ -59,5 +59,9 @@ public class SucursalConfiguration : IEntityTypeConfiguration<Sucursal>
         _ = builder.HasIndex(x => new { x.EmpresaId, x.Numero_Licencia }, "UX_Sucursales_Empresa_Licencia")
             .IsUnique()
             .HasFilter("[IsDeleted] = 0 AND [Empresa_ID] IS NOT NULL");
+
+        _ = builder.HasIndex(x => new { x.EmpresaId, x.CodigoEstablecimiento }, "UX_Sucursales_Empresa_Codigo_Establecimiento")
+            .IsUnique()
+            .HasFilter("[Codigo_Establecimiento] IS NOT NULL AND [Empresa_ID] IS NOT NULL AND [IsDeleted] = 0");
     }
 }

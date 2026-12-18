@@ -97,6 +97,13 @@ jobs:
           runner_ip=$(curl --silent --show-error --fail https://api.ipify.org)
           az sql server firewall-rule create --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" --start-ip-address "$runner_ip" --end-ip-address "$runner_ip" --output none
 
+      # Both values feed the rollback and the restore hint if the new version fails after the migrations
+      - name: Remember the running images and the migration start time
+        run: |
+          echo "PREVIOUS_API_IMAGE=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --query 'properties.template.containers[0].image' --output tsv)" >> "$GITHUB_ENV"
+          echo "PREVIOUS_PRESIDIO_IMAGE=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name ca-sofia-presidio --query 'properties.template.containers[0].image' --output tsv)" >> "$GITHUB_ENV"
+          echo "MIGRATION_START_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
       # Migrations run before the new API starts, so every script must stay compatible with the API version still running
       - name: Apply database migrations
         shell: bash
@@ -126,6 +133,7 @@ jobs:
         run: az sql server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" || echo "::warning::The temporary SQL firewall rule could not be removed, delete it by hand"
 
       - name: Deploy sofia-api
+        id: deploy_api
         run: az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --image "ghcr.io/soygustavofernandez/sofia-api:${{ github.sha }}" --output none
 
       - name: Deploy sofia-presidio
@@ -135,3 +143,11 @@ jobs:
         run: |
           fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --query properties.configuration.ingress.fqdn --output tsv)
           curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "https://$fqdn/health"
+
+      # The migrations stay applied (they must be compatible with the previous API), so only the images go back
+      - name: Roll back the images if the new version failed
+        if: failure() && steps.deploy_api.outcome != 'skipped' && env.PREVIOUS_API_IMAGE != ''
+        run: |
+          az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --image "$PREVIOUS_API_IMAGE" --output none
+          az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-presidio --image "$PREVIOUS_PRESIDIO_IMAGE" --output none
+          echo "::error::The new version failed and the previous images were restored; the migrations stay applied. If the database must go back, restore it to a point in time before $MIGRATION_START_UTC."

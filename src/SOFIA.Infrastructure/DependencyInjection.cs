@@ -215,7 +215,7 @@ public static class DependencyInjection
         client.BaseAddress = new Uri(presidioUrl);
         client.Timeout = TimeSpan.FromSeconds(60);
 
-        // Optional shared secret checked by Presidio when PRESIDIO_INTERNAL_KEY is set on its side
+        // Shared secret that Presidio requires on every call; it must match PRESIDIO_INTERNAL_KEY on its side
         var presidioKey = configuration["PresidioApi:InternalKey"];
         if (!string.IsNullOrWhiteSpace(presidioKey))
         {

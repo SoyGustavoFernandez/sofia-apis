@@ -366,7 +366,7 @@ Las variables en mayúsculas solo las lee `docker-compose.yml`, que las traduce 
 | `Jwt:Audience` | `Jwt__Audience` | **Sí** | Audiencia del token (ej. `SOFIA.Clients`). |
 | `Jwt:ExpiryMinutes` | `Jwt__ExpiryMinutes` | No | Minutos de vigencia del JWT (default: `15`). |
 | `PresidioApi:BaseUrl` | `PresidioApi__BaseUrl` | **Sí** | URL del microservicio Presidio (ej. `http://localhost:8001`). |
-| `PresidioApi:InternalKey` | `PresidioApi__InternalKey` / `PRESIDIO_INTERNAL_KEY` | No | Clave interna compartida con Presidio en cabecera `X-Internal-Key`. |
+| `PresidioApi:InternalKey` | `PresidioApi__InternalKey` / `PRESIDIO_INTERNAL_KEY` | Sí (Presidio no arranca sin ella) | Clave interna compartida con Presidio en cabecera `X-Internal-Key`; la API y Presidio deben tener el mismo valor. |
 | `GeminiApi:ApiKey` | `GeminiApi__ApiKey` / `GEMINI_API_KEY` | **Sí (para IA)** | API Key para acceder a Google Gemini. |
 | `GeminiApi:BaseUrl` | `GeminiApi__BaseUrl` / `GEMINI_BASE_URL` | **Sí (para IA)** | URL base de modelos de Gemini, terminada en `/v1beta/models/`. Sin valor por defecto en la API (solo `docker-compose.yml` aporta uno). |
 | `GeminiApi:OcrModel` | `GeminiApi__OcrModel` / `GEMINI_OCR_MODEL` | No | Modelo para OCR (default: `gemini-3.6-flash`). |

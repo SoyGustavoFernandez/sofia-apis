@@ -11,13 +11,16 @@ from presidio_anonymizer import AnonymizerEngine
 MAX_TEXT_LENGTH = 20_000
 INTERNAL_KEY = os.environ.get("PRESIDIO_INTERNAL_KEY", "")
 
+# Fail closed: refuse to start without the shared secret instead of silently accepting every call
+if not INTERNAL_KEY:
+    raise RuntimeError("PRESIDIO_INTERNAL_KEY must be set; refusing to start without the internal key")
+
 # Internal service: no interactive docs or schema exposed
 app = FastAPI(title="SOFIA Presidio API", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def verify_internal_key(x_internal_key: Optional[str] = Header(default=None)):
-    # Shared-secret check is enforced only when PRESIDIO_INTERNAL_KEY is configured
-    if INTERNAL_KEY and not hmac.compare_digest((x_internal_key or "").encode(), INTERNAL_KEY.encode()):
+    if not hmac.compare_digest((x_internal_key or "").encode(), INTERNAL_KEY.encode()):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 # --- REGLAS DEL EXPERTO ---

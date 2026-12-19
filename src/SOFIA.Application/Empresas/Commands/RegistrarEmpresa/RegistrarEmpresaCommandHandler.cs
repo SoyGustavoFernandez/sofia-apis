@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
+using SOFIA.Application.Legal;
 using SOFIA.Application.Security;
 using SOFIA.Application.Security.Commands.Login;
 using SOFIA.Domain.Common;
@@ -65,6 +66,8 @@ public class RegistrarEmpresaCommandHandler(
         _ = context.Sucursales.Add(sucursal);
         _ = context.Empleados.Add(empleado);
         _ = context.Cuentas.Add(cuenta);
+        _ = context.AceptacionesTerminos.Add(AceptacionTerminos.Create(
+            empresa.Id, cuenta.Id, request.Usuario, TerminosVigentes.Version, currentUser.ClientIpAddress));
 
         // Anonymous sign-up has no tenant in context, so the starting units name their company explicitly
         foreach (var (codigo, descripcion) in UnidadMedida.Basicas)

@@ -20,6 +20,8 @@ public class RegistrarEmpresaCommandHandlerTests
     private readonly List<AuditoriaEventoSeguridad> _eventos = [];
     private readonly RegistrarEmpresaCommandHandler _handler;
 
+    private readonly List<AceptacionTerminos> _aceptaciones = [];
+
     private const string FakeToken = "fake.jwt.token";
     private const string HashedPassword = "hashed_password";
 
@@ -52,6 +54,9 @@ public class RegistrarEmpresaCommandHandlerTests
         var auditoria = new List<AuditoriaEventoSeguridad>().BuildMockDbSet();
         _ = auditoria.Setup(d => d.Add(It.IsAny<AuditoriaEventoSeguridad>())).Callback<AuditoriaEventoSeguridad>(_eventos.Add);
         _ = _dbContextMock.Setup(c => c.AuditoriasEventosSeguridad).Returns(auditoria.Object);
+        var aceptacionesDbSet = new List<AceptacionTerminos>().BuildMockDbSet();
+        _ = aceptacionesDbSet.Setup(d => d.Add(It.IsAny<AceptacionTerminos>())).Callback<AceptacionTerminos>(_aceptaciones.Add);
+        _ = _dbContextMock.Setup(c => c.AceptacionesTerminos).Returns(aceptacionesDbSet.Object);
         var empresasDbSet = new List<Empresa>().BuildMockDbSet();
         _ = empresasDbSet.Setup(d => d.Add(It.IsAny<Empresa>()));
         _ = _dbContextMock.Setup(c => c.Empresas).Returns(empresasDbSet.Object);
@@ -98,8 +103,22 @@ public class RegistrarEmpresaCommandHandlerTests
         AdminNombres = "Ana Maria",
         AdminApellidoPaterno = "Quispe",
         AdminEmail = "Ana.Quispe@Farmacia.pe",
-        DireccionSede = "Av. Los Olivos 123, Lima"
+        DireccionSede = "Av. Los Olivos 123, Lima",
+        AceptaTerminos = true
     };
+
+    [Fact]
+    public async Task Handle_ShouldRecordTheAcceptedTermsVersion_WhenSuccessful()
+    {
+        SetupEmptyContext();
+
+        _ = await _handler.Handle(MinimalCommand(), CancellationToken.None);
+
+        var aceptacion = _aceptaciones.Should().ContainSingle().Subject;
+        _ = aceptacion.Version.Should().Be(Application.Legal.TerminosVigentes.Version);
+        _ = aceptacion.Usuario.Should().Be("admin");
+        _ = aceptacion.TenantId.Should().NotBeNull();
+    }
 
     [Fact]
     public async Task Handle_ShouldReturnConflict_WhenRUCAlreadyTaken()

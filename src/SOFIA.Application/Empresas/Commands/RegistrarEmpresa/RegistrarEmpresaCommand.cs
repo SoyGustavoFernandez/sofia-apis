@@ -20,6 +20,7 @@ public record RegistrarEmpresaCommand : ICommand<LoginResult>
     public string AdminApellidoPaterno { get; init; } = string.Empty;
     public string AdminEmail { get; init; } = string.Empty;
     public string DireccionSede { get; init; } = string.Empty;
+    public bool AceptaTerminos { get; init; }
 
     // Optional â€” completable from the company profile after registration
     public string? AdminApellidoMaterno { get; init; }

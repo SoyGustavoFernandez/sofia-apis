@@ -32,6 +32,7 @@ public class AvisosVencimientoIntegrationTests(SofiaWebAppFactory factory) : Bas
         var registro = await Sender.Send(new RegistrarEmpresaCommand
         {
             NombreEmpresa = $"Botica {sufijo}",
+            AceptaTerminos = true,
             RUC = ruc,
             Usuario = $"admin.{sufijo}",
             Password = $"Aa1!{Guid.NewGuid():N}"[..16],

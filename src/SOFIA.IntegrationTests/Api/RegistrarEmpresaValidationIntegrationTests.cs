@@ -21,7 +21,8 @@ public class RegistrarEmpresaValidationIntegrationTests(SofiaWebAppFactory facto
             password = RegistroEmpresaBuilder.Password,
             adminNombres = "Admin",
             adminApellidoPaterno = "Prueba",
-            adminEmail = $"{usuario}@sofia.test"
+            adminEmail = $"{usuario}@sofia.test",
+            aceptaTerminos = true
         };
 
         var response = await CreateClient().PostAsJsonAsync("/api/v1/empresas/registrar", body);
@@ -45,7 +46,8 @@ public class RegistrarEmpresaValidationIntegrationTests(SofiaWebAppFactory facto
             adminNombres = "Admin",
             adminApellidoPaterno = "Prueba",
             adminEmail = $"{usuario}@sofia.test",
-            direccionSede = "  Av. Los Olivos 123, Lima  "
+            direccionSede = "  Av. Los Olivos 123, Lima  ",
+            aceptaTerminos = true
         };
 
         var response = await CreateClient().PostAsJsonAsync("/api/v1/empresas/registrar", body);

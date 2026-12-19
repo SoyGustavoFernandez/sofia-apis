@@ -32,6 +32,7 @@ public static class AuditEventos
     public const string EmpresaSuspender = "EMPRESA_SUSPENDER";
     public const string EmpresaCancelar = "EMPRESA_CANCELAR";
     public const string PagoConfigGuardar = "PAGO_CONFIG_GUARDAR";
+    public const string DatosTitularGuardar = "DATOS_TITULAR_GUARDAR";
     public const string SunatConfigGuardar = "SUNAT_CONFIG_GUARDAR";
     public const string SunatEnvioReintentar = "SUNAT_ENVIO_REINTENTAR";
     public const string LoginOk = "LOGIN_OK";

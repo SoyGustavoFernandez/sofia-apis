@@ -69,6 +69,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SistemaNotificacionInterna> SistemaNotificacionesInternas => Set<SistemaNotificacionInterna>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PlataformaConfiguracionPago> PlataformaConfiguracionesPago => Set<PlataformaConfiguracionPago>();
+    public DbSet<PlataformaDatosTitular> PlataformaDatosTitulares => Set<PlataformaDatosTitular>();
+    public DbSet<AceptacionTerminos> AceptacionesTerminos => Set<AceptacionTerminos>();
     public DbSet<AvisoEnviado> AvisosEnviados => Set<AvisoEnviado>();
     public DbSet<ServicioCatalogo> ServiciosCatalogo => Set<ServicioCatalogo>();
     public DbSet<CitaServicio> CitasServicio => Set<CitaServicio>();

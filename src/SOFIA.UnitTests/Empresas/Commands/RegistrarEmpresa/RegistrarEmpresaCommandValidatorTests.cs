@@ -1,3 +1,4 @@
+using FluentAssertions;
 using FluentValidation.TestHelper;
 using SOFIA.Application.Empresas.Commands.RegistrarEmpresa;
 
@@ -16,8 +17,17 @@ public class RegistrarEmpresaCommandValidatorTests
         AdminNombres = "Ana Maria",
         AdminApellidoPaterno = "Quispe",
         AdminEmail = "ana.quispe@farmacia.pe",
-        DireccionSede = "Av. Los Olivos 123, Lima"
+        DireccionSede = "Av. Los Olivos 123, Lima",
+        AceptaTerminos = true
     };
+
+    [Fact]
+    public void Validate_ShouldFail_WhenTermsAreNotAccepted()
+    {
+        var result = new RegistrarEmpresaCommandValidator().Validate(ValidCommand() with { AceptaTerminos = false });
+
+        _ = result.Errors.Should().ContainSingle(e => e.PropertyName == nameof(RegistrarEmpresaCommand.AceptaTerminos));
+    }
 
     [Fact]
     public void Validate_ShouldPass_WhenOnlyRequiredFieldsProvided()

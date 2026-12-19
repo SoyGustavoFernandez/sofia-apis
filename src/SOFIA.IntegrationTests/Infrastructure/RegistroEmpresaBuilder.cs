@@ -17,5 +17,6 @@ public static class RegistroEmpresaBuilder
         AdminApellidoPaterno = "Prueba",
         AdminEmail = $"{usuario}@sofia.test",
         DireccionSede = "Av. Los Olivos 123, Lima",
+        AceptaTerminos = true,
     };
 }

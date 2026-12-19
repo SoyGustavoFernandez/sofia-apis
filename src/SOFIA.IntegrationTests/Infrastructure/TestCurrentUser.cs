@@ -17,8 +17,10 @@ public sealed class TestCurrentUser : ICurrentUser
 
     public bool Admin { get; set; }
 
+    public Guid? Cuenta { get; set; }
+
     public string? Id => Empleado?.ToString();
-    public string? CuentaId => null;
+    public string? CuentaId => Cuenta?.ToString();
     public string? Name => "integration-test";
     public string? SucursalId => Sucursal?.ToString();
     public string? EmpresaId => Empresa?.ToString();

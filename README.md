@@ -21,7 +21,21 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
 - **Autorregistro público** (`POST /api/v1/empresas/registrar`): crea en una transacción atómica la empresa, su sede principal, el empleado administrador, su cuenta y el rol `Admin` propio de esa empresa. El usuario queda con sesión iniciada.
   - La **dirección de la sede principal** (`direccionSede`, máximo 255 caracteres) es obligatoria. El número de licencia de esa primera sucursal es opcional: si no se envía se guarda vacío y pasa a ser obligatorio al editar la sucursal.
 - La empresa nace en **periodo de prueba de 30 días** (`TrialActivo`). Estados posibles: `TrialActivo`, `Activo`, `Suspendido`, `Cancelado`.
-- **Suscripción vigente**: solo se puede iniciar sesión, renovar sesión o consumir la API si la empresa está en estado `Activo`, o `TrialActivo` con la prueba sin vencer. Si la empresa deja de estar vigente (prueba vencida, `Suspendido` o `Cancelado`), los accesos abiertos se cortan en un máximo de 1 minuto (validado en la política de tokens con caché de 1 minuto). El estado `Activo` no vence por fecha. Hoy no hay endpoints para activar, suspender, cancelar o extender la prueba: el estado se cambia en la base de datos.
+- **Suscripción vigente**: solo se puede iniciar sesión, renovar sesión o consumir la API si la empresa está en estado `Activo`, o `TrialActivo` con la prueba sin vencer. Si la empresa deja de estar vigente (prueba vencida, `Suspendido` o `Cancelado`), los accesos abiertos se cortan en un máximo de 1 minuto (validado en la política de tokens con caché de 1 minuto). El estado `Activo` también vence en su fecha. El operador de la plataforma activa, extiende la prueba, suspende o cancela con `PUT /api/v1/empresas/{id}/suscripcion/{activar|extender-prueba|suspender|cancelar}`.
+- **Planes** (`Plan` de la empresa; `POST registrar` acepta `plan` con su id y usa `farmacia` si falta o no existe):
+
+  | Plan | Sucursales | Usuarios activos | Lecturas con IA por periodo |
+  |---|---|---|---|
+  | `botica` (1) | 1 | 3 | 30 |
+  | `farmacia` (2) | 3 | 10 | 100 |
+  | `cadena` (3) | 10 | 30 | 300 |
+  | `corporativo` (4) | a medida | a medida | a medida |
+
+  - La prueba usa los límites de farmacia y 30 lecturas en total. Las empresas anteriores a los planes quedaron en `cadena`.
+  - Las lecturas de una empresa activa se renuevan cada 30 días desde su activación. Una lectura que falla no se cuenta.
+  - Una empresa que supera un límite sigue operando, pero no puede crear ni reactivar. Una carga masiva que no cabe se rechaza completa.
+  - El operador ajusta límites (`PUT .../suscripcion/limites`) y agrega paquetes de 100 lecturas que vencen con el periodo (`POST .../suscripcion/lecturas-ia`).
+  - Errores `409`: `Plan.LimiteSucursales`, `Plan.LimiteUsuarios`, `Plan.LimiteLecturasIa`, con `params.limite`.
 - El RUC es único en todo el sistema.
 - Una empresa solo puede **ver y editar su propia ficha**. No hay eliminación ni carga masiva de empresas desde un tenant.
 
@@ -491,7 +505,7 @@ En push o PR a `main` y los lunes: build con SonarAnalyzer más pruebas unitaria
 | **Imagen de receta** | La imagen original se envía a Gemini para el OCR; solo el texto extraído se anonimiza antes del segundo paso. |
 | **Cuarentena DIGEMID** | No hay operación para liberar o resolver una cuarentena registrada. |
 | **Seguros** | Reclamo auto-aprobado, sin integración. |
-| **Suscripciones** | Estados de empresa solo por base de datos. |
+| **Suscripciones** | Sin cobro en línea ni historial de pagos; el consumo del plan no se muestra a la empresa. |
 | **Módulos solo API** | Transferencias, Delivery, Magistrales, Servicios y cuarentena/actas DIGEMID no tienen pantalla en la SPA. |
 | **Eventos de dominio** | `VentaCompletadaEvent` se guarda en el outbox y se despacha, pero no tiene consumidores. |
 

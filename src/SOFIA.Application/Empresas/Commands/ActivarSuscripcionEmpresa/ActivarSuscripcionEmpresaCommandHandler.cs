@@ -27,7 +27,8 @@ public class ActivarSuscripcionEmpresaCommandHandler(IApplicationDbContext conte
             return Result.Failure(Error.NotFound("Empresa.NotFound", "The company does not exist."), 404);
         }
 
-        var result = empresa.ActivarSuscripcion(request.FechaVencimiento);
+        var result = empresa.ActivarSuscripcion(
+            request.FechaVencimiento, request.Plan, request.LimiteSucursales, request.LimiteUsuarios, request.LimiteLecturasIa);
         if (result.IsFailure)
         {
             return result;

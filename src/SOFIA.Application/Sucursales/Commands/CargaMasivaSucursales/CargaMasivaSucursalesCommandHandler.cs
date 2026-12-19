@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Empresas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 
@@ -23,18 +24,32 @@ public class CargaMasivaSucursalesCommandHandler(IApplicationDbContext context, 
             await context.Sucursales.Where(x => !x.IsDeleted).Select(x => x.Numero_Licencia).ToListAsync(cancellationToken),
             StringComparer.OrdinalIgnoreCase);
 
-        var saved = 0;
+        var nuevas = new List<Sucursal>();
         foreach (var row in request.Rows)
         {
             var result = Sucursal.Create(row.Nombre, row.DireccionFisica, row.NumeroLicencia, null, empresaResult.Value);
             if (result.IsSuccess && tomados.Add(result.Value.Numero_Licencia))
             {
-                _ = context.Sucursales.Add(result.Value);
-                saved++;
+                nuevas.Add(result.Value);
             }
         }
 
+        // The whole file is rejected when it does not fit in the plan, so nothing is half imported
+        if (nuevas.Count > 0)
+        {
+            var cupo = await context.ValidarCupoSucursalesAsync(empresaResult.Value, nuevas.Count, cancellationToken);
+            if (cupo.IsFailure)
+            {
+                return Result.Failure<int>(cupo.Error);
+            }
+        }
+
+        foreach (var sucursal in nuevas)
+        {
+            _ = context.Sucursales.Add(sucursal);
+        }
+
         _ = await context.SaveChangesAsync(cancellationToken);
-        return Result.Success<int>(saved);
+        return Result.Success<int>(nuevas.Count);
     }
 }

@@ -26,4 +26,7 @@ public record RegistrarEmpresaCommand : ICommand<LoginResult>
     public string? AdminApellidoMaterno { get; init; }
     public string? NombreSede { get; init; }
     public string? NumeroLicencia { get; init; }
+
+    // Plan id from the pricing page; missing or unknown ids fall back to farmacia
+    public string? Plan { get; init; }
 }

@@ -46,6 +46,15 @@ public class EmpresaConfiguration : IEntityTypeConfiguration<Empresa>
         _ = builder.Property(x => x.AnalisisRecetaIaActivadoPor)
             .HasMaxLength(Empresa.AnalisisRecetaIaActivadoPorMaxLength);
 
+        _ = builder.Property(x => x.Plan)
+            .HasConversion<int>()
+            .HasDefaultValue(PlanSuscripcion.Botica)
+            .HasSentinel(0)
+            .IsRequired();
+
+        _ = builder.Property(x => x.LecturasExtra)
+            .HasDefaultValue(0);
+
         _ = builder.Ignore(x => x.AnalisisRecetaIaActivo);
         _ = builder.Ignore(x => x.EstaVigente);
 

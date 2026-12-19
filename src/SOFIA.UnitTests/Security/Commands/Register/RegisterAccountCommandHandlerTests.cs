@@ -40,6 +40,8 @@ public class RegisterAccountCommandHandlerTests
     {
         _ = _dbContextMock.Setup(c => c.Empleados).Returns(empleados.BuildMockDbSet().Object);
 
+        _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
+
         var cuentasDbSetMock = cuentas.BuildMockDbSet();
         _ = cuentasDbSetMock.Setup(d => d.Add(It.IsAny<Cuenta>()));
         _ = _dbContextMock.Setup(c => c.Cuentas).Returns(cuentasDbSetMock.Object);

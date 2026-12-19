@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
+using SOFIA.Application.Empresas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 
@@ -47,6 +48,15 @@ public class RegisterAccountCommandHandler(
         if (result.IsFailure)
         {
             return Result.Failure<Guid>(result.Error);
+        }
+
+        if (tenantId is { } empresaId)
+        {
+            var cupo = await context.ValidarCupoUsuariosAsync(empresaId, cancellationToken);
+            if (cupo.IsFailure)
+            {
+                return Result.Failure<Guid>(cupo.Error);
+            }
         }
 
         _ = context.Cuentas.Add(result.Value!);

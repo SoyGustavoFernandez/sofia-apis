@@ -76,6 +76,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<CitaServicio> CitasServicio => Set<CitaServicio>();
     public DbSet<VentaServicio> VentasServicios => Set<VentaServicio>();
 
+    public DbSet<LecturaIaPeriodo> LecturasIaPeriodos => Set<LecturaIaPeriodo>();
+
     private Guid? CurrentEmpresaId =>
         Guid.TryParse(currentUser.EmpresaId, out var id) ? id : null;
 
@@ -207,6 +209,27 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         return rows.Single();
     }
+
+    public async Task BloquearEmpresaAsync(Guid empresaId, CancellationToken cancellationToken) =>
+        _ = await Database.ExecuteSqlAsync($"SELECT Empresa_ID FROM Empresas WITH (UPDLOCK, HOLDLOCK) WHERE Empresa_ID = {empresaId}", cancellationToken);
+
+    public async Task<bool> ReservarLecturaIaAsync(Guid empresaId, DateTimeOffset periodoInicio, int limite, CancellationToken cancellationToken)
+    {
+        _ = await Database.ExecuteSqlAsync(
+            $"INSERT INTO Empresas_Lecturas_IA (Empresa_ID, Periodo_Inicio, Cantidad) SELECT {empresaId}, {periodoInicio}, 0 WHERE NOT EXISTS (SELECT 1 FROM Empresas_Lecturas_IA WITH (UPDLOCK, HOLDLOCK) WHERE Empresa_ID = {empresaId} AND Periodo_Inicio = {periodoInicio})",
+            cancellationToken);
+
+        var filas = await Database.ExecuteSqlAsync(
+            $"UPDATE Empresas_Lecturas_IA SET Cantidad = Cantidad + 1 WHERE Empresa_ID = {empresaId} AND Periodo_Inicio = {periodoInicio} AND Cantidad < {limite}",
+            cancellationToken);
+
+        return filas == 1;
+    }
+
+    public async Task DevolverLecturaIaAsync(Guid empresaId, DateTimeOffset periodoInicio, CancellationToken cancellationToken) =>
+        _ = await Database.ExecuteSqlAsync(
+            $"UPDATE Empresas_Lecturas_IA SET Cantidad = Cantidad - 1 WHERE Empresa_ID = {empresaId} AND Periodo_Inicio = {periodoInicio} AND Cantidad > 0",
+            cancellationToken);
 }
 
 sealed file class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(

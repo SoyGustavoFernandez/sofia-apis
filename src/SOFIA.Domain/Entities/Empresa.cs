@@ -57,6 +57,72 @@ public sealed class Empresa : BaseEntity
         (Estado == EstadoEmpresa.Activo || Estado == EstadoEmpresa.TrialActivo) &&
         FechaVencimiento > ahora;
 
+    public PlanSuscripcion Plan { get; private set; }
+
+    // Operator overrides for extras and corporativo; null means the plan's default
+    public int? LimiteSucursales { get; private set; }
+    public int? LimiteUsuarios { get; private set; }
+    public int? LimiteLecturasIa { get; private set; }
+    public const int LimiteMaximo = 100000;
+
+    // Paid companies count AI readings in 30-day cycles from this instant
+    public DateTimeOffset? InicioCicloLecturas { get; private set; }
+    public int LecturasExtra { get; private set; }
+    public DateTimeOffset? LecturasExtraPeriodo { get; private set; }
+    public const int DiasCicloLecturas = 30;
+
+    private static readonly Error LimitesRequeridosError =
+        Error.Validation("Empresa.Plan.LimitesRequeridos", "The corporativo plan needs its three limits.");
+
+    public LimitesPlan LimitesEn(DateTimeOffset ahora)
+    {
+        var porDefecto = Estado == EstadoEmpresa.TrialActivo ? LimitesPlan.Prueba : LimitesPlan.De(Plan);
+        var extra = LecturasExtraPeriodo == PeriodoLecturasEn(ahora) ? LecturasExtra : 0;
+        return new LimitesPlan(
+            LimiteSucursales ?? porDefecto.Sucursales,
+            LimiteUsuarios ?? porDefecto.Usuarios,
+            (LimiteLecturasIa ?? porDefecto.LecturasIa) + extra);
+    }
+
+    // The whole trial is a single period, even when it is extended
+    public DateTimeOffset PeriodoLecturasEn(DateTimeOffset ahora)
+    {
+        if (Estado == EstadoEmpresa.TrialActivo)
+        {
+            return FechaInicioTrial;
+        }
+
+        var inicio = InicioCicloLecturas ?? FechaInicioTrial;
+        var ciclos = Math.Max(0, (int)((ahora - inicio).TotalDays / DiasCicloLecturas));
+        return inicio.AddDays(ciclos * DiasCicloLecturas);
+    }
+
+    public Result DefinirLimites(int? sucursales, int? usuarios, int? lecturasIa)
+    {
+        if (sucursales is < 1 or > LimiteMaximo || usuarios is < 1 or > LimiteMaximo || lecturasIa is < 0 or > LimiteMaximo)
+        {
+            return Result.Failure(Error.Validation("Empresa.Plan.Limite", "A limit is out of range."));
+        }
+
+        if (Plan == PlanSuscripcion.Corporativo && (sucursales is null || usuarios is null || lecturasIa is null))
+        {
+            return Result.Failure(LimitesRequeridosError);
+        }
+
+        LimiteSucursales = sucursales;
+        LimiteUsuarios = usuarios;
+        LimiteLecturasIa = lecturasIa;
+        return Result.Success();
+    }
+
+    public void AgregarPaquetesLecturas(int paquetes, DateTimeOffset ahora)
+    {
+        var periodo = PeriodoLecturasEn(ahora);
+        var vigentes = LecturasExtraPeriodo == periodo ? LecturasExtra : 0;
+        LecturasExtra = vigentes + (paquetes * LimitesPlan.LecturasPorPaquete);
+        LecturasExtraPeriodo = periodo;
+    }
+
     public ICollection<Sucursal> Sucursales { get; private set; } = [];
 
     private const int DiasTrial = 30;
@@ -64,7 +130,7 @@ public sealed class Empresa : BaseEntity
     private static readonly Error FechaVencimientoPasadaError =
         Error.Validation("Empresa.Suscripcion.FechaVencimiento", "The expiry date must be in the future.");
 
-    public static Result<Empresa> Create(string nombre, string? ruc = null)
+    public static Result<Empresa> Create(string nombre, string? ruc = null, PlanSuscripcion plan = PlanSuscripcion.Farmacia)
     {
         if (string.IsNullOrWhiteSpace(nombre))
         {
@@ -90,7 +156,8 @@ public sealed class Empresa : BaseEntity
             Estado = EstadoEmpresa.TrialActivo,
             FechaInicioTrial = ahora,
             FechaVencimiento = ahora.AddDays(DiasTrial),
-            ExigirRegistroReceta = false
+            ExigirRegistroReceta = false,
+            Plan = plan
         };
         empresa.TenantId = empresa.Id;
         return Result.Success(empresa);
@@ -122,13 +189,40 @@ public sealed class Empresa : BaseEntity
     }
 
     // A paid subscription is granted up to a date and expires on its own, exactly like the trial
-    public Result ActivarSuscripcion(DateTimeOffset fechaVencimiento)
+    public Result ActivarSuscripcion(
+        DateTimeOffset fechaVencimiento,
+        PlanSuscripcion? plan = null,
+        int? limiteSucursales = null,
+        int? limiteUsuarios = null,
+        int? limiteLecturasIa = null)
     {
-        if (fechaVencimiento <= DateTimeOffset.UtcNow)
+        var ahora = DateTimeOffset.UtcNow;
+        if (fechaVencimiento <= ahora)
         {
             return Result.Failure(FechaVencimientoPasadaError);
         }
 
+        // A new plan drops the old overrides; renewing the same one keeps them unless new values arrive
+        var nuevoPlan = plan ?? Plan;
+        var conserva = nuevoPlan == Plan;
+        var sucursales = limiteSucursales ?? (conserva ? LimiteSucursales : null);
+        var usuarios = limiteUsuarios ?? (conserva ? LimiteUsuarios : null);
+        var lecturas = limiteLecturasIa ?? (conserva ? LimiteLecturasIa : null);
+        if (nuevoPlan == PlanSuscripcion.Corporativo && (sucursales is null || usuarios is null || lecturas is null))
+        {
+            return Result.Failure(LimitesRequeridosError);
+        }
+
+        // Renewing before expiry keeps the running reading cycle
+        if (Estado != EstadoEmpresa.Activo || FechaVencimiento <= ahora || InicioCicloLecturas is null)
+        {
+            InicioCicloLecturas = ahora;
+        }
+
+        Plan = nuevoPlan;
+        LimiteSucursales = sucursales;
+        LimiteUsuarios = usuarios;
+        LimiteLecturasIa = lecturas;
         Estado = EstadoEmpresa.Activo;
         FechaVencimiento = fechaVencimiento;
         return Result.Success();

@@ -21,7 +21,13 @@ public class AnalizarRecetaQueryHandlerTests
     {
         _ = _currentUserMock.Setup(u => u.EmpresaId).Returns(EmpresaId.ToString());
         SetupEmpresa(analisisActivado: true);
+        SetupCupo(disponible: true);
     }
+
+    private void SetupCupo(bool disponible) =>
+        _ = _dbContextMock
+            .Setup(c => c.ReservarLecturaIaAsync(EmpresaId, It.IsAny<DateTimeOffset>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(disponible);
 
     private void SetupEmpresa(bool analisisActivado)
     {
@@ -71,6 +77,33 @@ public class AnalizarRecetaQueryHandlerTests
 
         _ = result.Value!.Single().ConfianzaFinal.Should().Be(0.66);
         _ = result.Value!.Single().ValidadoPorDigemid.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectWithoutCallingTheAi_WhenTheReadingsAreUsedUp()
+    {
+        SetupCupo(disponible: false);
+
+        var result = await CreateHandler().Handle(new AnalizarRecetaQuery(Stream.Null, null), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Plan.LimiteLecturasIa");
+        _ = result.Error.Params!["limite"].Should().Be("30");
+        _ = result.StatusCode.Should().Be(409);
+        _analyzerMock.Verify(
+            a => a.InterpretarRecetaAsync(It.IsAny<Stream>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldGiveTheReadingBack_WhenTheAiFails()
+    {
+        _ = _analyzerMock
+            .Setup(a => a.InterpretarRecetaAsync(It.IsAny<Stream>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+
+        var act = () => CreateHandler().Handle(new AnalizarRecetaQuery(Stream.Null, null), CancellationToken.None);
+
+        _ = await act.Should().ThrowAsync<InvalidOperationException>();
+        _dbContextMock.Verify(c => c.DevolverLecturaIaAsync(EmpresaId, It.IsAny<DateTimeOffset>(), CancellationToken.None), Times.Once);
     }
 
     [Fact]

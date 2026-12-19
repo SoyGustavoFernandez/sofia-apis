@@ -24,6 +24,7 @@ public class SucursalFacturacionTests
         _ = setMock.Setup(m => m.Add(It.IsAny<Sucursal>())).Callback<Sucursal>(_agregadas.Add);
         _ = _dbContextMock.Setup(c => c.Sucursales).Returns(setMock.Object);
         _ = _dbContextMock.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
     }
 
     private CreateSucursalCommandHandler CreateHandler()

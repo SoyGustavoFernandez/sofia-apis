@@ -43,16 +43,7 @@ public class GetEmpresasQueryHandler(IApplicationDbContext context, ICurrentUser
             request.PageNumber,
             request.PageSize);
 
-        var dtos = paginatedEntities.Items.Select(e => new EmpresaDto(
-            e.Id,
-            e.Nombre,
-            e.RUC?.Value,
-            e.Estado,
-            e.FechaInicioTrial,
-            e.FechaVencimiento,
-            e.EstaVigente,
-            e.Sucursales.Count(s => !s.IsDeleted),
-            e.ExigirRegistroReceta)).ToList();
+        var dtos = paginatedEntities.Items.Select(EmpresaDto.Desde).ToList();
 
         return Result.Success(new PaginatedList<EmpresaDto>(dtos, paginatedEntities.TotalCount, paginatedEntities.PageNumber, request.PageSize));
     }

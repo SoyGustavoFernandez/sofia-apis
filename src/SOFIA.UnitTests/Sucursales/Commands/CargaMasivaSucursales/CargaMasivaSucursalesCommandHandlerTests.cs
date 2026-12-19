@@ -19,6 +19,7 @@ public class CargaMasivaSucursalesCommandHandlerTests
     {
         _setMock = _existentes.BuildMockDbSet();
         _ = _dbContextMock.Setup(c => c.Sucursales).Returns(_setMock.Object);
+        _ = _dbContextMock.Setup(c => c.Empresas).Returns(new List<Empresa>().BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         _ = _currentUserMock.Setup(c => c.IsAuthenticated).Returns(true);
         _ = _currentUserMock.Setup(c => c.EmpresaId).Returns(Guid.NewGuid().ToString());

@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Empresas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 
@@ -28,6 +29,16 @@ public class UpdateCuentaCommandHandler(IApplicationDbContext context, ICurrentU
 
         if (request.CuentaActiva.HasValue && cuenta.CuentaActiva != request.CuentaActiva.Value)
         {
+            // Reactivating takes a plan slot again, deactivating frees one
+            if (request.CuentaActiva.Value && cuenta.TenantId is { } empresaId)
+            {
+                var cupo = await context.ValidarCupoUsuariosAsync(empresaId, cancellationToken);
+                if (cupo.IsFailure)
+                {
+                    return cupo;
+                }
+            }
+
             cuenta.ToggleActive();
         }
 

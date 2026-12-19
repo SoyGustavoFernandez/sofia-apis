@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Empresas.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 
@@ -58,6 +59,12 @@ public class CreateSucursalCommandHandler(IApplicationDbContext context, ICurren
         if (request.GerenteId is { } managerId && await context.Sucursales.AnyAsync(s => s.Gerente_ID == managerId && !s.IsDeleted, cancellationToken))
         {
             return Result.Failure<Guid>(Error.Conflict("Sucursal.Gerente.Duplicado", "This employee already manages another branch."), 409);
+        }
+
+        var cupo = await context.ValidarCupoSucursalesAsync(empresaResult.Value, 1, cancellationToken);
+        if (cupo.IsFailure)
+        {
+            return Result.Failure<Guid>(cupo.Error);
         }
 
         _ = context.Sucursales.Add(result.Value);

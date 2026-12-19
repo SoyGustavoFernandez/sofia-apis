@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
+using SOFIA.Application.Empresas.Common;
 using SOFIA.Application.Inventarios.Common;
 using SOFIA.Domain.Common;
 
@@ -21,9 +22,10 @@ public class AnalizarRecetaQueryHandler(
     public async Task<Result<List<ItemSugeridoDto>>> Handle(AnalizarRecetaQuery request, CancellationToken cancellationToken)
     {
         // Checked before anything leaves the system
-        var activo = Guid.TryParse(currentUser.EmpresaId, out var empresaId)
-            && await dbContext.Empresas.AnyAsync(e => e.Id == empresaId && e.AnalisisRecetaIaActivadoEn != null, cancellationToken);
-        if (!activo)
+        var empresa = Guid.TryParse(currentUser.EmpresaId, out var empresaId)
+            ? await dbContext.Empresas.AsNoTracking().FirstOrDefaultAsync(e => e.Id == empresaId, cancellationToken)
+            : null;
+        if (empresa is null || !empresa.AnalisisRecetaIaActivo)
         {
             return Result.Failure<List<ItemSugeridoDto>>(
                 Error.Conflict("Receta.AnalisisIa.NoActivado", "AI prescription reading is not enabled for this company."), 409);
@@ -31,6 +33,29 @@ public class AnalizarRecetaQueryHandler(
 
         _sucursalId = Guid.TryParse(currentUser.SucursalId, out var sid) ? sid : null;
 
+        // Taken before calling the AI, so concurrent requests cannot go past the limit
+        var ahora = DateTimeOffset.UtcNow;
+        var periodo = empresa.PeriodoLecturasEn(ahora);
+        var limite = empresa.LimitesEn(ahora).LecturasIa;
+        if (!await dbContext.ReservarLecturaIaAsync(empresaId, periodo, limite, cancellationToken))
+        {
+            return Result.Failure<List<ItemSugeridoDto>>(CupoPlan.LimiteLecturasIa(limite));
+        }
+
+        try
+        {
+            return Result.Success(await InterpretarAsync(request, cancellationToken));
+        }
+        catch
+        {
+            // A reading that returned nothing to the user is not counted, even when the request was cancelled
+            await dbContext.DevolverLecturaIaAsync(empresaId, periodo, CancellationToken.None);
+            throw;
+        }
+    }
+
+    private async Task<List<ItemSugeridoDto>> InterpretarAsync(AnalizarRecetaQuery request, CancellationToken cancellationToken)
+    {
         var medicamentosInterpretados = await recetaAnalyzer.InterpretarRecetaAsync(
             request.ImagenStream,
             request.EspecialidadContexto,
@@ -43,7 +68,7 @@ public class AnalizarRecetaQueryHandler(
             await ProcessMedicamentoAsync(item, resultados, cancellationToken);
         }
 
-        return Result.Success(resultados);
+        return resultados;
     }
 
     private async Task ProcessMedicamentoAsync(

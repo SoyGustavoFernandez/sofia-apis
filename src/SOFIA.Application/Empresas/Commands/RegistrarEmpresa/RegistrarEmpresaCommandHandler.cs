@@ -91,6 +91,13 @@ public class RegistrarEmpresaCommandHandler(
         return Result.Success(new LoginResult(accessToken, rawToken, expiry), 201);
     }
 
+    // Matched by name only, so a numeric value in the link is ignored
+    private static PlanSuscripcion PlanDe(string? id) =>
+        Enum.GetValues<PlanSuscripcion>()
+            .Where(p => string.Equals(p.ToString(), id, StringComparison.OrdinalIgnoreCase))
+            .DefaultIfEmpty(PlanSuscripcion.Farmacia)
+            .First();
+
     private static void AddRolesBase(IApplicationDbContext context, Guid empresaId, IReadOnlyList<(string Module, string Action)> catalogo)
     {
         // Anonymous sign-up has no tenant in context, so each role and permission names its company explicitly
@@ -107,7 +114,7 @@ public class RegistrarEmpresaCommandHandler(
 
     private static Result<(Empresa, Sucursal, Empleado, Cuenta, Rol)> CreateEntityChain(RegistrarEmpresaCommand request, IPasswordHasher passwordHasher)
     {
-        var empresaResult = Empresa.Create(request.NombreEmpresa, request.RUC);
+        var empresaResult = Empresa.Create(request.NombreEmpresa, request.RUC, PlanDe(request.Plan));
         if (empresaResult.IsFailure)
         {
             return Result.Failure<(Empresa, Sucursal, Empleado, Cuenta, Rol)>(empresaResult.Error);

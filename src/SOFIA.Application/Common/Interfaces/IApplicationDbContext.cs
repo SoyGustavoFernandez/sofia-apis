@@ -69,6 +69,8 @@ public interface IApplicationDbContext
     DbSet<CitaServicio> CitasServicio { get; }
     DbSet<VentaServicio> VentasServicios { get; }
 
+    DbSet<LecturaIaPeriodo> LecturasIaPeriodos { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 
     // Detaches every tracked entity, so a long running job can carry on after a failed save
@@ -76,4 +78,12 @@ public interface IApplicationDbContext
 
     // Atomic "increment and return the new value" for SunatSerieFiscal.CorrelativoActual — a read-then-write from the Application layer would race under concurrent requests.
     Task<int> IncrementarCorrelativoSunatAsync(Guid serieId, CancellationToken cancellationToken);
+
+    // Update lock on the company row, held until the surrounding transaction ends
+    Task BloquearEmpresaAsync(Guid empresaId, CancellationToken cancellationToken);
+
+    // Atomically takes one AI reading of the period; false when the limit is already reached
+    Task<bool> ReservarLecturaIaAsync(Guid empresaId, DateTimeOffset periodoInicio, int limite, CancellationToken cancellationToken);
+
+    Task DevolverLecturaIaAsync(Guid empresaId, DateTimeOffset periodoInicio, CancellationToken cancellationToken);
 }

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.RateLimiting;
 using SOFIA.Application.Empresas.Commands.ActivarSuscripcionEmpresa;
+using SOFIA.Application.Empresas.Commands.AgregarLecturasIa;
+using SOFIA.Application.Empresas.Commands.AjustarLimitesEmpresa;
 using SOFIA.Application.Empresas.Commands.CancelarEmpresa;
 using SOFIA.Application.Empresas.Commands.ExtenderPruebaEmpresa;
 using SOFIA.Application.Empresas.Commands.RegistrarEmpresa;
@@ -79,9 +81,39 @@ public class EmpresasController(ISender sender) : ControllerBase
 
     [Authorize(Policy = PlataformaAdminPolicy.Name)]
     [HttpPut("{id:guid}/suscripcion/activar")]
-    public async Task<IActionResult> ActivarSuscripcion(Guid id, [FromBody] SuscripcionFechaRequest request)
+    public async Task<IActionResult> ActivarSuscripcion(Guid id, [FromBody] ActivarSuscripcionRequest request)
     {
-        var result = await sender.Send(new ActivarSuscripcionEmpresaCommand { Id = id, FechaVencimiento = request.FechaVencimiento });
+        var result = await sender.Send(new ActivarSuscripcionEmpresaCommand
+        {
+            Id = id,
+            FechaVencimiento = request.FechaVencimiento,
+            Plan = request.Plan,
+            LimiteSucursales = request.LimiteSucursales,
+            LimiteUsuarios = request.LimiteUsuarios,
+            LimiteLecturasIa = request.LimiteLecturasIa
+        });
+        return result.ToActionResult();
+    }
+
+    [Authorize(Policy = PlataformaAdminPolicy.Name)]
+    [HttpPut("{id:guid}/suscripcion/limites")]
+    public async Task<IActionResult> AjustarLimites(Guid id, [FromBody] LimitesRequest request)
+    {
+        var result = await sender.Send(new AjustarLimitesEmpresaCommand
+        {
+            Id = id,
+            LimiteSucursales = request.LimiteSucursales,
+            LimiteUsuarios = request.LimiteUsuarios,
+            LimiteLecturasIa = request.LimiteLecturasIa
+        });
+        return result.ToActionResult();
+    }
+
+    [Authorize(Policy = PlataformaAdminPolicy.Name)]
+    [HttpPost("{id:guid}/suscripcion/lecturas-ia")]
+    public async Task<IActionResult> AgregarLecturasIa(Guid id, [FromBody] PaquetesRequest request)
+    {
+        var result = await sender.Send(new AgregarLecturasIaCommand { Id = id, Paquetes = request.Paquetes });
         return result.ToActionResult();
     }
 
@@ -165,6 +197,13 @@ public class EmpresasController(ISender sender) : ControllerBase
     }
 
     public record SuscripcionFechaRequest(DateTimeOffset FechaVencimiento);
+
+    public record ActivarSuscripcionRequest(
+        DateTimeOffset FechaVencimiento, PlanSuscripcion? Plan, int? LimiteSucursales, int? LimiteUsuarios, int? LimiteLecturasIa);
+
+    public record LimitesRequest(int? LimiteSucursales, int? LimiteUsuarios, int? LimiteLecturasIa);
+
+    public record PaquetesRequest(int Paquetes);
 
     public record FacturacionSunatRequest(string? ApiKey, string? WebhookSecret, bool Habilitado, DateTime DesdeUtc);
 

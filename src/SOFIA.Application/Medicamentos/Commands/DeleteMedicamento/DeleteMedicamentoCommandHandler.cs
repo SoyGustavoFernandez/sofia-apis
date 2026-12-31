@@ -24,6 +24,8 @@ public class DeleteMedicamentoCommandHandler(IApplicationDbContext context) : IR
                 409);
         }
 
+        var sinControl = await context.LotesInventario.Where(l => l.ProductoId == request.Id && l.SinControlStock).ToListAsync(cancellationToken);
+        context.LotesInventario.RemoveRange(sinControl);
         _ = context.Medicamentos.Remove(entity);
 
         _ = await context.SaveChangesAsync(cancellationToken);
@@ -32,7 +34,7 @@ public class DeleteMedicamentoCommandHandler(IApplicationDbContext context) : IR
     }
 
     private async Task<bool> IsReferencedAsync(Guid id, CancellationToken cancellationToken) =>
-        await context.LotesInventario.AnyAsync(l => l.ProductoId == id && !l.IsDeleted, cancellationToken)
+        await context.LotesInventario.AnyAsync(l => l.ProductoId == id && !l.SinControlStock && !l.IsDeleted, cancellationToken)
         || await context.PresentacionesVenta.AnyAsync(p => p.ProductoId == id && !p.IsDeleted, cancellationToken)
         || await context.JerarquiasUoM.AnyAsync(j => j.ProductoId == id && !j.IsDeleted, cancellationToken)
         || await context.FormulacionesClinicas.AnyAsync(f => f.ProductoId == id && !f.IsDeleted, cancellationToken)

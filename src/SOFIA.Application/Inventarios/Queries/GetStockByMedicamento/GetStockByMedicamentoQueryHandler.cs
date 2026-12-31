@@ -23,7 +23,7 @@ public class GetStockByMedicamentoQueryHandler(IApplicationDbContext context)
             .AsNoTracking()
             .Include(x => x.Lote)
             .Include(x => x.Sucursal)
-            .Where(x => x.Lote != null && x.Lote.ProductoId == request.MedicamentoId)
+            .Where(x => x.Lote != null && !x.Lote.SinControlStock && x.Lote.ProductoId == request.MedicamentoId)
             .ToListAsync(cancellationToken);
 
         var totalStock = inventoryEntries.Sum(x => x.CantidadFisica);

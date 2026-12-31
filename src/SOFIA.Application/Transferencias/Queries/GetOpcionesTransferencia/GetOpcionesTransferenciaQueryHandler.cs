@@ -27,7 +27,7 @@ public sealed class GetOpcionesTransferenciaQueryHandler(IApplicationDbContext c
         {
             "sucursales" => context.Sucursales.Where(s => s.Id != sede.Value && s.Nombre.Contains(texto)).OrderBy(s => s.Nombre).Select(s => new OpcionTransferenciaDto(s.Id, s.Nombre, null)),
             "lotes" when request.ProductoId.HasValue => context.LotesEnSucursal.WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, sede.Value, DateTimeOffset.UtcNow)
-                .Where(stock => stock.Lote!.ProductoId == request.ProductoId && stock.Lote.NumeroLoteMfr.Contains(texto)).OrderBy(stock => stock.Lote!.FechaCaducidad)
+                .Where(stock => !stock.Lote!.SinControlStock && stock.Lote.ProductoId == request.ProductoId && stock.Lote.NumeroLoteMfr.Contains(texto)).OrderBy(stock => stock.Lote!.FechaCaducidad)
                 .Select(stock => new OpcionTransferenciaDto(stock.LoteId, stock.Lote!.NumeroLoteMfr, stock.CantidadFisica)),
             _ => null
         };

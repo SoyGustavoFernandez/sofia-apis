@@ -230,6 +230,15 @@ public static class VentaDetalleFactory
             return Result.Failure<ProductoVendible>(Error.NotFound("Venta.Lote", $"Lot {detailDto.LoteId} does not exist in this branch."));
         }
 
+        if (lote.SinControlStock)
+        {
+            var sinControlResult = await ValidateSinControlAsync(context, lote.ProductoId, producto.CondicionVenta, cancellationToken);
+            if (sinControlResult.IsFailure)
+            {
+                return Result.Failure<ProductoVendible>(sinControlResult.Error);
+            }
+        }
+
         var recetaResult = await ResolveRecetaAsync(context, detailDto.RecetaId, producto.CondicionVenta, politica, recetas, cancellationToken);
         if (recetaResult.IsFailure)
         {
@@ -243,6 +252,19 @@ public static class VentaDetalleFactory
         }
 
         return Result.Success(new ProductoVendible(lote.ProductoId, producto.PrecioVentaBase, recetaResult.Value, producto.AfectacionIgv));
+    }
+
+    private static async Task<Result> ValidateSinControlAsync(IApplicationDbContext context, Guid productoId, CondicionVenta condicion, CancellationToken cancellationToken)
+    {
+        if (EsControlado(condicion))
+        {
+            return Result.Failure(Error.Validation("Venta.Lote.ControladoRequiereLote", "Retained-prescription and narcotic products need a registered lot."));
+        }
+
+        var tieneLotes = await context.LotesInventario.AnyAsync(l => l.ProductoId == productoId && !l.SinControlStock && !l.IsDeleted, cancellationToken);
+        return tieneLotes
+            ? Result.Failure(Error.Validation("Venta.Lote.YaControlaStock", "This product already tracks stock; sell one of its lots."))
+            : Result.Success();
     }
 
     // Cantidad is in base units unless a sale presentation (e.g. "Caja x10") was picked; the backend, never the client, resolves conversion and price

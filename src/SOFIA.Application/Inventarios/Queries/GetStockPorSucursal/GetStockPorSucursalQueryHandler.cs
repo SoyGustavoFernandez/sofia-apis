@@ -15,7 +15,7 @@ public class GetStockPorSucursalQueryHandler(IApplicationDbContext context, ISuc
         // Sucursal, Lote and Producto are all required; a record missing any of them is invalid data and is excluded.
         var query = context.LotesEnSucursal
             .AsNoTracking()
-            .Where(x => x.Sucursal != null && x.Lote != null && x.Lote.Producto != null);
+            .Where(x => x.Sucursal != null && x.Lote != null && !x.Lote.SinControlStock && x.Lote.Producto != null);
 
         var allowed = await sucursalAccess.GetAllowedSucursalesAsync(cancellationToken);
         query = query.WhereSucursalIn(x => x.SucursalId, allowed);

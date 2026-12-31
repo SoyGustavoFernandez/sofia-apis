@@ -34,7 +34,7 @@ public sealed class GetDisponibilidadTransferenciaQueryHandler(IApplicationDbCon
 
         var ahora = DateTimeOffset.UtcNow;
         var fisico = await context.LotesEnSucursal.WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, request.SucursalId, ahora)
-            .Where(stock => stock.Lote!.ProductoId == request.ProductoId).SumAsync(stock => (decimal?)stock.CantidadFisica, cancellationToken) ?? 0;
+            .Where(stock => !stock.Lote!.SinControlStock && stock.Lote.ProductoId == request.ProductoId).SumAsync(stock => (decimal?)stock.CantidadFisica, cancellationToken) ?? 0;
         var reservado = await ReservasInventario.Activas(context, request.SucursalId, ahora).Where(linea => linea.ProductoId == request.ProductoId)
             .SumAsync(linea => (decimal?)(linea.CantidadAceptada * linea.UnidadesPorPresentacion), cancellationToken) ?? 0;
         reservado += await ReservasInventario.Retornos(context, request.SucursalId, ahora).Where(detalle => detalle.Lote!.ProductoId == request.ProductoId)

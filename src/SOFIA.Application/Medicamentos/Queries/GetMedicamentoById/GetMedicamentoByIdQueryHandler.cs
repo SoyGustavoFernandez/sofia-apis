@@ -26,7 +26,7 @@ public class GetMedicamentoByIdQueryHandler(IApplicationDbContext context) : IRe
             .AsNoTracking()
             .Include(x => x.Lote)
             .Include(x => x.Sucursal)
-            .Where(x => x.Lote != null && x.Lote.ProductoId == entity.Id)
+            .Where(x => x.Lote != null && !x.Lote.SinControlStock && x.Lote.ProductoId == entity.Id)
             .ToListAsync(cancellationToken);
 
         var totalStock = inventoryEntries.Sum(x => x.CantidadFisica);

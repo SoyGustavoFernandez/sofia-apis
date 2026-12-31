@@ -51,7 +51,8 @@ public sealed partial class SunatSerieFiscal : BaseEntity
         TipoComprobante tipoComprobante,
         string prefijoSerie,
         int correlativoActual,
-        string estadoSerie)
+        string estadoSerie,
+        Guid? empresaId = null)
     {
         var error = Validate(sucursalId, tipoComprobante, prefijoSerie, correlativoActual, estadoSerie);
         if (error is not null)
@@ -65,7 +66,8 @@ public sealed partial class SunatSerieFiscal : BaseEntity
             TipoComprobante = tipoComprobante,
             PrefijoSerie = prefijoSerie,
             CorrelativoActual = correlativoActual,
-            EstadoSerie = estadoSerie
+            EstadoSerie = estadoSerie,
+            TenantId = empresaId
         });
     }
 

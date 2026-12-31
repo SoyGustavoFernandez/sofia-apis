@@ -9,6 +9,7 @@ using SOFIA.Application.Security;
 using SOFIA.Application.Security.Commands.Login;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
+using SOFIA.Domain.Enums;
 using SOFIA.Domain.ValueObjects;
 using DomainRefreshToken = SOFIA.Domain.Entities.RefreshToken;
 
@@ -75,6 +76,10 @@ public class RegistrarEmpresaCommandHandler(
             _ = context.UnidadesMedida.Add(UnidadMedida.Create(codigo, descripcion, empresa.Id).Value!);
         }
 
+        // Lets the company charge its first sale right away; the numbering can be changed until a receipt is issued
+        _ = context.SUNATSeriesFiscales.Add(SunatSerieFiscal.Create(
+            sucursal.Id, TipoComprobante.Boleta, SerieBoletaInicial, 0, SunatSerieFiscal.EstadoActiva, empresa.Id).Value!);
+
         // Same session pair as login, so the new admin can silently refresh instead of re-logging in
         var (rawToken, tokenHash) = TokenHasher.GenerateRefreshToken();
         var expiry = DateTimeOffset.UtcNow.Add(RefreshTokenLifetime);
@@ -90,6 +95,8 @@ public class RegistrarEmpresaCommandHandler(
         var accessToken = jwtProvider.Generate(cuenta, empresa.Id, sucursal.Id);
         return Result.Success(new LoginResult(accessToken, rawToken, expiry), 201);
     }
+
+    private const string SerieBoletaInicial = "B001";
 
     // Matched by name only, so a numeric value in the link is ignored
     private static PlanSuscripcion PlanDe(string? id) =>

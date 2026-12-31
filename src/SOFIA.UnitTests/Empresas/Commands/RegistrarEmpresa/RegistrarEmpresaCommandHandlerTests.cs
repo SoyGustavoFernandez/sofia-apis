@@ -65,6 +65,8 @@ public class RegistrarEmpresaCommandHandlerTests
         _ = cuentasDbSet.Setup(d => d.Add(It.IsAny<Cuenta>()));
         _ = _dbContextMock.Setup(c => c.Cuentas).Returns(cuentasDbSet.Object);
 
+        var seriesDbSet = new List<SunatSerieFiscal>().BuildMockDbSet();
+        _ = _dbContextMock.Setup(c => c.SUNATSeriesFiscales).Returns(seriesDbSet.Object);
         var sucursalesDbSet = new List<Sucursal>().BuildMockDbSet();
         _ = sucursalesDbSet.Setup(d => d.Add(It.IsAny<Sucursal>()));
         _ = _dbContextMock.Setup(c => c.Sucursales).Returns(sucursalesDbSet.Object);

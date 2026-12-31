@@ -32,6 +32,10 @@ public sealed class LoteInventarioConfiguration : IEntityTypeConfiguration<LoteI
             .HasColumnName("Fecha_Caducidad")
             .IsRequired();
 
+        _ = builder.Property(x => x.SinControlStock)
+            .HasColumnName("Sin_Control_Stock")
+            .IsRequired();
+
         // Audit properties mapping
         _ = builder.Property(x => x.CreatedAt).HasColumnName("CreatedAt");
         _ = builder.Property(x => x.CreatedBy).HasColumnName("CreatedBy");

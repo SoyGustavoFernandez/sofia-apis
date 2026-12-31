@@ -11,6 +11,22 @@ public sealed class LoteInventario : BaseEntity
     public DateTimeOffset? FechaFabricacion { get; private set; }
     public DateTimeOffset FechaCaducidad { get; private set; }
 
+    // Backs a product sold before its inventory is loaded: no real batch, expiry or quantity behind it
+    public bool SinControlStock { get; private set; }
+
+    public const string NumeroSinControl = "SIN-CONTROL";
+
+    // Large enough to never run out, so sales, voids and returns move stock the same way as for any lot
+    public const decimal CantidadSinControl = 10_000_000m;
+
+    public static LoteInventario CrearSinControl(Guid productoId) => new()
+    {
+        ProductoId = productoId,
+        NumeroLoteMfr = NumeroSinControl,
+        FechaCaducidad = new DateTimeOffset(2999, 12, 31, 0, 0, 0, TimeSpan.Zero),
+        SinControlStock = true
+    };
+
     // Navigation Property
     public Medicamento? Producto { get; }
 

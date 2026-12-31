@@ -36,6 +36,8 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
   - Una empresa que supera un límite sigue operando, pero no puede crear ni reactivar. Una carga masiva que no cabe se rechaza completa.
   - El operador ajusta límites (`PUT .../suscripcion/limites`) y agrega paquetes de 100 lecturas que vencen con el periodo (`POST .../suscripcion/lecturas-ia`).
   - Errores `409`: `Plan.LimiteSucursales`, `Plan.LimiteUsuarios`, `Plan.LimiteLecturasIa`, con `params.limite`.
+- El registro crea la serie de boleta `B001` de la sede principal; su numeración se puede cambiar mientras no se haya emitido ningún comprobante.
+- **Venta sin inventario** (`POST /api/v1/onboarding/producto-sin-stock`, permiso `Medicamentos:Crear`): deja un producto listo para vender sin registrar lote ni stock. Usa un lote interno sin control de stock, que no aparece en las pantallas de inventario y deja de usarse cuando el producto recibe un lote real. No aplica a productos con receta retenida ni estupefacientes.
 - El RUC es único en todo el sistema.
 - Una empresa solo puede **ver y editar su propia ficha**. No hay eliminación ni carga masiva de empresas desde un tenant.
 

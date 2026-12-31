@@ -53,6 +53,10 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
             ? await GetStockPorProductoAsync(request, [.. pagina.Items.Select(x => x.Id)], sucursalId, cancellationToken)
             : [];
 
+        var sinControl = request.IncluirStock && request.SoloStockVendibleEnMiSucursal
+            ? await GetProductosSinControlAsync([.. pagina.Items.Select(x => x.Id)], sucursalId, cancellationToken)
+            : [];
+
         decimal? StockDe(Guid productoId)
         {
             return request.IncluirStock ? stockPorProducto.GetValueOrDefault(productoId) : null;
@@ -69,7 +73,8 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
             x.CondicionVenta,
             x.PrecioVentaBase,
             StockDe(x.Id),
-            AfectacionIgv: x.AfectacionIgv)).ToList();
+            AfectacionIgv: x.AfectacionIgv,
+            SinControlStock: sinControl.Contains(x.Id))).ToList();
 
         var paginatedList = new PaginatedList<MedicamentoDto>(
             dtos,
@@ -155,15 +160,27 @@ public class GetMedicamentosQueryHandler(IApplicationDbContext context, ICurrent
             .AsNoTracking()
             .Where(x => x.Lote != null && medicamentoIds.Contains(x.Lote.ProductoId));
 
-        if (request.SoloStockVendibleEnMiSucursal)
-        {
-            stock = stock.WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, sucursalId, DateTimeOffset.UtcNow);
-        }
+        // Only the POS lookup counts placeholder lots: every other screen shows real stock
+        stock = request.SoloStockVendibleEnMiSucursal
+            ? stock.WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, sucursalId, DateTimeOffset.UtcNow).WhereSinControlVigente(context)
+            : stock.Where(x => !x.Lote!.SinControlStock);
 
         return await stock
             .GroupBy(x => x.Lote!.ProductoId)
             .Select(g => new { ProductoId = g.Key, Total = g.Sum(x => x.CantidadFisica) })
             .ToDictionaryAsync(x => x.ProductoId, x => x.Total, cancellationToken);
+    }
+
+    private async Task<HashSet<Guid>> GetProductosSinControlAsync(List<Guid> medicamentoIds, Guid sucursalId, CancellationToken cancellationToken)
+    {
+        var ids = await context.LotesEnSucursal
+            .AsNoTracking()
+            .Where(x => x.SucursalId == sucursalId && x.Lote!.SinControlStock && medicamentoIds.Contains(x.Lote.ProductoId))
+            .WhereSinControlVigente(context)
+            .Select(x => x.Lote!.ProductoId)
+            .ToListAsync(cancellationToken);
+
+        return [.. ids];
     }
 
     private sealed record MedicamentoProjection(

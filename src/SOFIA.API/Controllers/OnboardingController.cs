@@ -1,5 +1,6 @@
 using SOFIA.Application.Onboarding.Commands.CrearUnidadesBasicas;
 using SOFIA.Application.Onboarding.Commands.RegistrarPrimerProducto;
+using SOFIA.Application.Onboarding.Commands.RegistrarProductoSinStock;
 using SOFIA.Application.Onboarding.Queries.GetPrimerosPasos;
 
 namespace SOFIA.API.Controllers;
@@ -21,6 +22,15 @@ public class OnboardingController(ISender sender) : ControllerBase
 
     [HttpPost("primer-producto")]
     public async Task<IActionResult> RegistrarPrimerProducto([FromBody] RegistrarPrimerProductoCommand command)
+    {
+        var result = await sender.Send(command);
+
+        return result.ToActionResult();
+    }
+
+    [HasPermission("Medicamentos", "Crear")]
+    [HttpPost("producto-sin-stock")]
+    public async Task<IActionResult> RegistrarProductoSinStock([FromBody] RegistrarProductoSinStockCommand command)
     {
         var result = await sender.Send(command);
 

@@ -14,7 +14,7 @@ public class GetLotesQueryHandler(IApplicationDbContext context)
         // Producto is required; a lote whose medicamento was soft-deleted is invalid data and is excluded.
         var query = context.LotesInventario
             .AsNoTracking()
-            .Where(x => !x.IsDeleted && x.Producto != null);
+            .Where(x => !x.IsDeleted && !x.SinControlStock && x.Producto != null);
 
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {

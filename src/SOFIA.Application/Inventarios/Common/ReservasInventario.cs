@@ -36,7 +36,7 @@ public static class ReservasInventario
         var umbral = LoteInventario.UltimaCaducidadVencida(ahora);
         var elegibles = from stock in context.LotesEnSucursal.AsTracking()
                         join lote in context.LotesInventario on stock.LoteId equals lote.Id
-                        where stock.SucursalId == sucursalId && lote.ProductoId == productoId && lote.FechaCaducidad > umbral
+                        where stock.SucursalId == sucursalId && lote.ProductoId == productoId && !lote.SinControlStock && lote.FechaCaducidad > umbral
                             && !context.DigemidInventarioCuarentena.Any(cuarentena => cuarentena.LoteId == lote.Id && cuarentena.DetalleDevId == null && cuarentena.EstadoResolucion == EstadoResolucionCuarentena.Retenido)
                         select stock;
         var saldos = await elegibles.ToListAsync(cancellationToken);

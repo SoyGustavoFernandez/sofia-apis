@@ -28,7 +28,8 @@ public class GetLotesDisponiblesVentaQueryHandler(IApplicationDbContext context,
         var query = context.LotesEnSucursal
             .AsNoTracking()
             .Where(x => x.Lote!.Producto != null)
-            .WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, sucursalResult.Value, DateTimeOffset.UtcNow);
+            .WhereVendibleEnSucursal(context.DigemidInventarioCuarentena, sucursalResult.Value, DateTimeOffset.UtcNow)
+            .WhereSinControlVigente(context);
 
         if (request.ProductoId.HasValue)
         {
@@ -56,7 +57,7 @@ public class GetLotesDisponiblesVentaQueryHandler(IApplicationDbContext context,
                      where disponible > 0 && disponibleLote > 0
                      orderby stock.Lote.FechaCaducidad, stock.Lote.NumeroLoteMfr
                      select new LoteDisponibleVentaDto(stock.Id, stock.LoteId, stock.Lote.NumeroLoteMfr, producto, stock.Lote.Producto!.NombreComercial,
-                         stock.Lote.FechaCaducidad, disponible < disponibleLote ? disponible : disponibleLote, stock.Lote.Producto.PrecioVentaBase, stock.Lote.Producto.CondicionVenta);
+                         stock.Lote.FechaCaducidad, disponible < disponibleLote ? disponible : disponibleLote, stock.Lote.Producto.PrecioVentaBase, stock.Lote.Producto.CondicionVenta, stock.Lote.SinControlStock);
         var lotes = await saldos.Take(MaxLotes).ToListAsync(cancellationToken);
 
         return Result.Success(lotes);

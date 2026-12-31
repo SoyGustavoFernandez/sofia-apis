@@ -65,7 +65,8 @@ public abstract class SunatIntegrationTestBase : IDisposable
 
         var sucursal = await DbContext.Sucursales.SingleAsync(s => s.Id == empleado.Sucursal_Base_ID);
         _ = sucursal.ConfigurarFacturacion(codigoEstablecimiento, formatoImpresion).IsSuccess.Should().BeTrue();
-        foreach (var (tipo, prefijo) in new[] { (TipoComprobante.Boleta, "B001"), (TipoComprobante.Factura, "F001"), (TipoComprobante.NotaCredito, "BC01"), (TipoComprobante.NotaCredito, "FC01") })
+        // The sign-up already created the B001 boleta series
+        foreach (var (tipo, prefijo) in new[] { (TipoComprobante.Factura, "F001"), (TipoComprobante.NotaCredito, "BC01"), (TipoComprobante.NotaCredito, "FC01") })
         {
             _ = DbContext.SUNATSeriesFiscales.Add(SunatSerieFiscal.Create(sucursal.Id, tipo, prefijo, 0, SunatSerieFiscal.EstadoActiva).Value!);
         }

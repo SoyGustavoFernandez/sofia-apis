@@ -21,7 +21,7 @@ public class GetDashboardInventarioQueryHandler(IApplicationDbContext context, I
         // Same rows the stock-by-branch screen lists, so every lot figure matches that screen
         var filas = context.LotesEnSucursal
             .AsNoTracking()
-            .Where(x => x.Sucursal != null && x.Lote != null && x.Lote.Producto != null)
+            .Where(x => x.Sucursal != null && x.Lote != null && !x.Lote.SinControlStock && x.Lote.Producto != null)
             .Where(x => ids.Contains(x.SucursalId));
 
         // A lot sells through the end of its expiry day, so one expiring today is not expired yet

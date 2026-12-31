@@ -11,4 +11,5 @@ public record LoteDisponibleVentaDto(
     DateTimeOffset FechaCaducidad,
     decimal CantidadFisica,
     decimal? PrecioVentaBase,
-    CondicionVenta CondicionVenta);
+    CondicionVenta CondicionVenta,
+    bool SinControlStock = false);

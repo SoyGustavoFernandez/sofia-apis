@@ -14,7 +14,7 @@ public class GetLotesByProductoQueryHandler(IApplicationDbContext context)
         var query = context.LotesInventario
             .AsNoTracking()
             .Include(x => x.Producto)
-            .Where(x => x.ProductoId == request.ProductoId && !x.IsDeleted)
+            .Where(x => x.ProductoId == request.ProductoId && !x.IsDeleted && !x.SinControlStock)
             .OrderByDescending(x => x.FechaCaducidad);
 
         var paginatedList = await PaginatedList<LoteInventarioDto>.CreateAsync(

@@ -9,7 +9,7 @@ using SOFIA.IntegrationTests.Infrastructure;
 namespace SOFIA.IntegrationTests.Sunat;
 
 // Real API and database with the billing integration on, the billing API is the in-memory fake and the worker is driven by each test
-public sealed class SunatWebAppFactory : SofiaWebAppFactory
+public class SunatWebAppFactory : SofiaWebAppFactory
 {
     public const string BaseUrl = "http://sunat-billing.test/";
     public const int TimeoutSeconds = 2;
@@ -19,13 +19,18 @@ public sealed class SunatWebAppFactory : SofiaWebAppFactory
 
     internal FakeSunatBillingApi BillingApi { get; } = new();
 
+    // Overridden by the opt-in tests that talk to a running billing API
+    protected virtual string BillingBaseUrl => BaseUrl;
+    protected virtual int BillingTimeoutSeconds => TimeoutSeconds;
+    protected virtual bool UsaApiSimulada => true;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
 
-        _ = builder.UseSetting("SunatBilling:BaseUrl", BaseUrl);
+        _ = builder.UseSetting("SunatBilling:BaseUrl", BillingBaseUrl);
         _ = builder.UseSetting("SunatBilling:EncryptionKey", _encryptionKey);
-        _ = builder.UseSetting("SunatBilling:TimeoutSeconds", TimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        _ = builder.UseSetting("SunatBilling:TimeoutSeconds", BillingTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
         _ = builder.UseSetting("SunatBilling:PollSeconds", "1");
 
         _ = builder.ConfigureServices(services =>
@@ -37,7 +42,10 @@ public sealed class SunatWebAppFactory : SofiaWebAppFactory
             }
 
             // Only the primary handler changes: timeout, header redaction and the typed client stay as the API registers them
-            _ = services.AddHttpClient<ISunatBillingClient, SunatBillingClient>().ConfigurePrimaryHttpMessageHandler(() => new FakeSunatHandler(BillingApi));
+            if (UsaApiSimulada)
+            {
+                _ = services.AddHttpClient<ISunatBillingClient, SunatBillingClient>().ConfigurePrimaryHttpMessageHandler(() => new FakeSunatHandler(BillingApi));
+            }
         });
     }
 }

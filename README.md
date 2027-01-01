@@ -301,7 +301,8 @@ Los errores que devuelve sunat-billing-api al pedir PDF, XML o CDR se reenvían 
 - Un comprobante **`Rechazado`** por SUNAT no tiene flujo de corrección: hay que emitir otro documento por fuera.
 - **Baja fuera de plazo**: si SUNAT ya no acepta la baja (`Void.Document.DeadlineExceeded`), el envío queda `Fallido` y no hay flujo para emitir la nota de crédito con motivo `01` que corresponde.
 - La **carga masiva** de medicamentos y sucursales no tiene afectación IGV, código de establecimiento ni formato de impresión: usa los valores por defecto.
-- Todavía **no se probó contra una sunat-billing-api real** (Beta): las pruebas de integración usan una API simulada en memoria.
+- El recorrido real (SOFIA, sunat-billing-api y **SUNAT Beta**) se prueba con la categoría `SunatApiReal`: boleta, factura, línea con descuento, notas de crédito y bajas. No corre en CI porque depende de un servicio externo; sin sus variables aparece como omitida. **Producción de SUNAT aún no se probó**, y el webhook real tampoco.
+- Para ejecutarla, levanta sunat-billing-api y define `SUNAT_BILLING_E2E_URL`, `SUNAT_BILLING_E2E_PLATFORM_KEY`, `SUNAT_BILLING_E2E_SOL_USER` y `SUNAT_BILLING_E2E_SOL_PASSWORD` (las credenciales públicas de Beta están en el README de esa API): `dotnet test src/SOFIA.IntegrationTests --filter "Category=SunatApiReal"`. Cada prueba registra una empresa ficticia en esa API, así que no la apuntes a producción.
 
 ### Devoluciones y reembolsos
 
@@ -524,7 +525,7 @@ En push o PR a `main` y los lunes: build con SonarAnalyzer más pruebas unitaria
 | **Cifrado de PII en Reposo** | Los datos de pacientes y recetas no están cifrados a nivel de columna en SQL Server. |
 | **Privilegios de Base de Datos** | El entorno local y `docker-compose` usan la cuenta de superusuario `sa`. Falta configurar un usuario de aplicación con mínimo privilegio. |
 | **Endpoint de Anonimización** | `POST /api/v1/auditoria/anonimizar` responde `501 Not Implemented`. |
-| **SUNAT** | La emisión electrónica pasa por sunat-billing-api y tiene límites propios (una sola instancia de la API, sin descuentos ni notas de débito, sin flujo de corrección de rechazados, aún no probada contra una API real): ver [Límites conocidos de la facturación electrónica](#límites-conocidos-de-la-facturación-electrónica). Sin `SunatBilling:BaseUrl` los comprobantes quedan como `NoEnviado`. |
+| **SUNAT** | La emisión electrónica pasa por sunat-billing-api y tiene límites propios (una sola instancia de la API, sin descuentos ni notas de débito, sin flujo de corrección de rechazados, probada solo contra SUNAT Beta): ver [Límites conocidos de la facturación electrónica](#límites-conocidos-de-la-facturación-electrónica). Sin `SunatBilling:BaseUrl` los comprobantes quedan como `NoEnviado`. |
 | **Consulta de auditoría** | Los eventos se registran en `Auditoria_Eventos_Seguridad`, pero no existe ninguna consulta ni endpoint para leerlos: hoy solo se pueden revisar directamente en la base de datos. |
 | **Imagen de receta** | La imagen original se envía a Gemini para el OCR; solo el texto extraído se anonimiza antes del segundo paso. |
 | **Cuarentena DIGEMID** | No hay operación para liberar o resolver una cuarentena registrada. |

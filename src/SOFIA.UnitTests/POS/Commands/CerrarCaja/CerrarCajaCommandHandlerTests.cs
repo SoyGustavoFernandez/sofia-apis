@@ -39,6 +39,7 @@ public class CerrarCajaCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.VentasReclamosSeguro).Returns(_reclamos.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.DetallesVenta).Returns(_ventas.SelectMany(v => v.Detalles).ToList().BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.Devoluciones).Returns(_devoluciones.BuildMockDbSet().Object);
+        _ = _dbContextMock.Setup(c => c.PagosProveedor).Returns(new List<PagoProveedor>().BuildMockDbSet().Object);
 
         _ = _dbContextMock.Setup(c => c.LotesEnSucursal).Returns(_inventario.BuildMockDbSet().Object);
         _ = _dbContextMock.Setup(c => c.CitasServicio).Returns(new List<CitaServicio>().BuildMockDbSet().Object);

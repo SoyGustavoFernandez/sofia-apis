@@ -56,7 +56,7 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
 
 ### Cuentas por pagar
 
-Cada recepción crea una deuda que vence según los días de crédito del proveedor. Los pagos pueden ser parciales, no superan el saldo y se anulan sin borrarse. Permisos `CuentasPorPagar`: `Leer`, `RegistrarPago`, `AnularPago`. Un pago no afecta el cierre de caja.
+Cada recepción crea una deuda que vence según los días de crédito del proveedor. Los pagos pueden ser parciales, no superan el saldo y se anulan sin borrarse. Permisos `CuentasPorPagar`: `Leer`, `RegistrarPago`, `AnularPago`. Un pago en efectivo hecho hoy puede salir de la caja abierta del usuario en esa sede (`descontarDeCaja`), y el arqueo lo resta, y no puede superar el efectivo que la caja tiene en ese momento; anularlo después del cierre no cambia ese cierre.
 
 ### Vencimientos y descuentos en la venta
 

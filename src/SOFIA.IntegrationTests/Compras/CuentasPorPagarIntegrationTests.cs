@@ -4,6 +4,7 @@ using SOFIA.Application.Compras.Commands;
 using SOFIA.Application.Compras.Common;
 using SOFIA.Application.Compras.Queries;
 using SOFIA.Application.CuentasPorPagar;
+using SOFIA.Application.POS.Common;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
 using SOFIA.IntegrationTests.Infrastructure;
@@ -79,6 +80,36 @@ public class CuentasPorPagarIntegrationTests : BaseIntegrationTest
         _ = trasParcial.Saldo.Should().Be(4m);
         _ = anulado.Cuenta.Saldo.Should().Be(10m);
         _ = anulado.Pagos.Single().Anulado.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CashPaidFromTheDrawer_ShouldLowerTheExpectedCash_UntilVoided()
+    {
+        var cuenta = await SeedDeudaAsync();
+        var sucursal = DbContext.CuentasPorPagar.Single(c => c.Id == cuenta.Id).SucursalId;
+        RegistrarPagoProveedorCommand Pago(bool deCaja)
+        {
+            return new(cuenta.Id, 3m, FechaLocal.Hoy(), MetodoPago.Efectivo, null, deCaja);
+        }
+
+        var sinCaja = await EnviarAsync(Pago(true));
+        var sesion = PosSesionCaja.Create(sucursal, CurrentUser.Empleado!.Value, DateTime.UtcNow, 5m).Value!;
+        _ = DbContext.POSSesionesCaja.Add(sesion);
+        _ = await DbContext.SaveChangesAsync();
+        var deCaja = await EnviarAsync(Pago(true));
+        var sinEfectivo = await EnviarAsync(Pago(true));
+        _ = await EnviarAsync(Pago(false));
+        var conPago = await ArqueoCajaCalculator.CalcularEfectivoEsperadoAsync(DbContext, sesion, CancellationToken.None);
+        var detalle = (await EnviarAsync(new GetCuentaPorPagarByIdQuery(cuenta.Id))).Value!;
+        _ = await EnviarAsync(new AnularPagoProveedorCommand(cuenta.Id, deCaja.Value));
+        var anulado = await ArqueoCajaCalculator.CalcularEfectivoEsperadoAsync(DbContext, sesion, CancellationToken.None);
+
+        _ = sinCaja.Error.Code.Should().Be("CuentaPorPagar.Pago.SinCaja");
+        _ = sinEfectivo.Error.Code.Should().Be("CuentaPorPagar.Pago.SinEfectivo");
+        _ = conPago.Should().Be(2m);
+        _ = detalle.EfectivoCaja.Should().Be(2m);
+        _ = detalle.Pagos.Count(p => p.DeCaja).Should().Be(1);
+        _ = anulado.Should().Be(5m);
     }
 
     [Fact]

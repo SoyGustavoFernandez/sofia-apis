@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
+using SOFIA.Application.POS.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 
@@ -12,9 +14,9 @@ public record CuentaPorPagarDto(
     decimal Monto, decimal MontoPagado, decimal MontoAcreditado, decimal Saldo,
     DateOnly FechaEmision, DateOnly FechaVencimiento, string Estado);
 
-public record PagoDto(Guid Id, decimal Monto, DateOnly Fecha, string Metodo, string? Referencia, bool Anulado);
+public record PagoDto(Guid Id, decimal Monto, DateOnly Fecha, string Metodo, string? Referencia, bool Anulado, bool DeCaja = false);
 
-public record CuentaPorPagarDetalleDto(CuentaPorPagarDto Cuenta, List<PagoDto> Pagos);
+public record CuentaPorPagarDetalleDto(CuentaPorPagarDto Cuenta, List<PagoDto> Pagos, decimal? EfectivoCaja = null);
 
 public record SaldoProveedorDto(Guid ProveedorId, string ProveedorNombre, decimal Saldo, decimal Vencido);
 
@@ -100,7 +102,7 @@ public class GetCuentasPorPagarHandler(IApplicationDbContext context, ISucursalA
     }
 }
 
-public class GetCuentaPorPagarByIdHandler(IApplicationDbContext context, ISucursalAccess sucursalAccess)
+public class GetCuentaPorPagarByIdHandler(IApplicationDbContext context, ISucursalAccess sucursalAccess, ICurrentUser currentUser)
     : IRequestHandler<GetCuentaPorPagarByIdQuery, Result<CuentaPorPagarDetalleDto>>
 {
     public async Task<Result<CuentaPorPagarDetalleDto>> Handle(GetCuentaPorPagarByIdQuery request, CancellationToken cancellationToken)
@@ -113,9 +115,15 @@ public class GetCuentaPorPagarByIdHandler(IApplicationDbContext context, ISucurs
         }
 
         var dto = (await CuentasPorPagarLectura.ADtoAsync(context, [cuenta], cancellationToken))[0];
+        var empleado = currentUser.GetEmpleadoId();
+        var caja = empleado.IsSuccess
+            ? await CuentaPorPagarCarga.CajaAbiertaAsync(context, empleado.Value, cuenta.SucursalId, cancellationToken)
+            : null;
+        decimal? efectivo = caja is null ? null : await ArqueoCajaCalculator.CalcularEfectivoEsperadoAsync(context, caja, cancellationToken);
         return Result.Success(new CuentaPorPagarDetalleDto(dto,
             [.. cuenta.Pagos.OrderByDescending(p => p.Fecha).ThenByDescending(p => p.CreatedAt)
-                .Select(p => new PagoDto(p.Id, p.Monto, p.Fecha, p.Metodo.ToString(), p.Referencia, p.AnuladoEn is not null))]));
+                .Select(p => new PagoDto(p.Id, p.Monto, p.Fecha, p.Metodo.ToString(), p.Referencia, p.AnuladoEn is not null, p.SesionId is not null))],
+            efectivo));
     }
 }
 

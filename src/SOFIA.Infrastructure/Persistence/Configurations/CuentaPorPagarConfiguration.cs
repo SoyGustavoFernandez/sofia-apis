@@ -43,6 +43,7 @@ public sealed class PagoProveedorConfiguration : IEntityTypeConfiguration<PagoPr
         _ = builder.Property(x => x.Metodo).HasColumnName("Metodo").HasConversion<int>();
         _ = builder.Property(x => x.Referencia).HasColumnName("Referencia").HasMaxLength(PagoProveedor.ReferenciaMaxLength);
         _ = builder.Property(x => x.EmpleadoId).HasColumnName("Empleado_ID");
+        _ = builder.Property(x => x.SesionId).HasColumnName("Sesion_ID");
         _ = builder.Property(x => x.AnuladoEn).HasColumnName("Anulado_En");
         _ = builder.Property(x => x.AnuladoPorId).HasColumnName("Anulado_Por_ID");
     }

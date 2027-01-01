@@ -7,12 +7,16 @@ namespace SOFIA.Application.POS.Common;
 
 public static class ArqueoCajaCalculator
 {
-    // Expected drawer cash = opening float + net cash of the sales collected here - net cash of sales of other drawers voided here - cash refunds of returns
+    // Expected drawer cash = opening float + net cash of the sales collected here - net cash of sales of other drawers voided here - cash refunds of returns - suppliers paid from this drawer
     public static async Task<decimal> CalcularEfectivoEsperadoAsync(IApplicationDbContext context, PosSesionCaja sesion, CancellationToken cancellationToken)
     {
         var reembolsosEfectivo = await context.Devoluciones.AsNoTracking()
             .Where(d => d.SesionId == sesion.Id && !d.IsDeleted && d.MetodoReembolso == MetodoPago.Efectivo)
             .SumAsync(d => d.MontoReembolsado ?? 0m, cancellationToken);
+
+        var pagosProveedor = await context.PagosProveedor.AsNoTracking()
+            .Where(p => p.SesionId == sesion.Id && p.AnuladoEn == null)
+            .SumAsync(p => p.Monto, cancellationToken);
 
         // A sale voided from another drawer keeps counting where it was collected and its net cash leaves the drawer that handed it back
         var ventas = await context.Ventas.AsNoTracking()
@@ -24,7 +28,7 @@ public static class ArqueoCajaCalculator
 
         if (ventas.Count == 0)
         {
-            return sesion.MontoAperturaEfectivo - reembolsosEfectivo;
+            return sesion.MontoAperturaEfectivo - reembolsosEfectivo - pagosProveedor;
         }
 
         var ventaIds = ventas.Select(v => v.Id).ToList();
@@ -50,6 +54,6 @@ public static class ArqueoCajaCalculator
             return v.AnuladaAqui ? -efectivo : efectivo;
         });
 
-        return sesion.MontoAperturaEfectivo + efectivoNeto - reembolsosEfectivo;
+        return sesion.MontoAperturaEfectivo + efectivoNeto - reembolsosEfectivo - pagosProveedor;
     }
 }

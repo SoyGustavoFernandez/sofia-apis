@@ -53,14 +53,14 @@ public sealed class CuentaPorPagar : BaseEntity
         });
     }
 
-    public Result<PagoProveedor> Pagar(decimal monto, DateOnly fecha, MetodoPago metodo, string? referencia, Guid empleadoId)
+    public Result<PagoProveedor> Pagar(decimal monto, DateOnly fecha, MetodoPago metodo, string? referencia, Guid empleadoId, Guid? sesionId = null)
     {
         if (monto <= 0 || decimal.Round(monto, 2) != monto || monto > Saldo)
         {
             return Result.Failure<PagoProveedor>(Error.Validation("CuentaPorPagar.Pago.Monto", "The payment must be positive and not exceed the balance."));
         }
 
-        var pago = PagoProveedor.Create(Id, monto, fecha, metodo, referencia, empleadoId);
+        var pago = PagoProveedor.Create(Id, monto, fecha, metodo, referencia, empleadoId, sesionId);
         _pagos.Add(pago);
         MontoPagado += monto;
         return Result.Success(pago);

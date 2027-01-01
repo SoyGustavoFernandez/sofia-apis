@@ -127,14 +127,14 @@ public class ProcesarDevolucionCommandHandler(IApplicationDbContext dbContext, I
         return Result.Success(devolucion.Id);
     }
 
-    // The return credits the sale's issued boleta/factura (never a previous credit note) through the branch's active NC series
+    // The return credits the sale's boleta/factura in force (never a previous credit note nor a rejected one already replaced) through the branch's active NC series
     private async Task<Result<(SunatComprobanteEmitido Origen, SunatSerieFiscal SerieNc)>> ResolveDocumentosFiscalesAsync(Venta venta, CancellationToken cancellationToken)
     {
         var origen = await (
             from c in dbContext.SUNATComprobantesEmitidos
             join s in dbContext.SUNATSeriesFiscales on c.SerieId equals s.Id
             where c.TransaccionId == venta.Id && !c.IsDeleted && (s.TipoComprobante == TipoComprobante.Boleta || s.TipoComprobante == TipoComprobante.Factura)
-            orderby c.FechaEmision
+            orderby c.FechaEmision descending
             select new { Comprobante = c, s.PrefijoSerie }).FirstOrDefaultAsync(cancellationToken);
 
         if (origen == null)

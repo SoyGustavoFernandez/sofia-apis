@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using SOFIA.Application.Sunat;
 using SOFIA.Application.Sunat.Commands.GuardarConfiguracionSunat;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
@@ -16,19 +15,9 @@ namespace SOFIA.IntegrationTests.Sunat;
 [Trait("Category", "SunatApiReal")]
 public class SunatApiRealTests(SunatApiRealFactory factory) : SunatIntegrationTestBase(factory)
 {
-    private static readonly int[] PesosRuc = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromMinutes(2);
 
     private static string Variable(string nombre) => Environment.GetEnvironmentVariable(nombre)!;
-
-    private static string NuevoRuc()
-    {
-        var cuerpo = "20" + string.Concat(Enumerable.Range(0, 8).Select(_ => RandomNumberGenerator.GetInt32(10)));
-        var resto = 11 - (cuerpo.Select((c, i) => (c - '0') * PesosRuc[i]).Sum() % 11);
-        var ruc = cuerpo + (resto % 10);
-        _ = SunatRuc.EsValido(ruc).Should().BeTrue();
-        return ruc;
-    }
 
     // Beta takes a self-signed certificate, the billing API only checks that it names the RUC
     private static string Certificado(string ruc, string clave)
@@ -47,14 +36,23 @@ public class SunatApiRealTests(SunatApiRealFactory factory) : SunatIntegrationTe
         var clave = Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
         using var http = new HttpClient { BaseAddress = new Uri(Variable(SunatApiRealFactAttribute.UrlVariable)) };
         http.DefaultRequestHeaders.Add("X-Platform-Key", Variable(SunatApiRealFactAttribute.PlatformKeyVariable));
-        var alta = await http.PostAsJsonAsync("api/v1/tenants", new
+        object empresa = new
         {
             ruc,
             legalName = "BOTICA DE PRUEBA S.A.C.",
             address = new { ubigeo = "150101", department = "LIMA", province = "LIMA", district = "LIMA", addressLine = "AV. PRUEBA 123", establishmentCode = "0000" },
             sol = new { user = Variable(SunatApiRealFactAttribute.SolUserVariable), password = Variable(SunatApiRealFactAttribute.SolPasswordVariable) },
             certificate = new { pfxBase64 = Certificado(ruc, clave), password = clave }
-        });
+        };
+        var alta = await http.PostAsJsonAsync("api/v1/tenants", empresa);
+
+        // The billing API limits how many companies are registered per minute
+        for (var intentos = 0; alta.StatusCode == HttpStatusCode.TooManyRequests && intentos < 7; intentos++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            alta = await http.PostAsJsonAsync("api/v1/tenants", empresa);
+        }
+
         var texto = await alta.Content.ReadAsStringAsync();
         _ = alta.IsSuccessStatusCode.Should().BeTrue(because: texto);
         var apiKey = JsonDocument.Parse(texto).RootElement.GetProperty("apiKey").GetString()!;
@@ -161,6 +159,54 @@ public class SunatApiRealTests(SunatApiRealFactory factory) : SunatIntegrationTe
 
         _ = boleta.MontoTotalVenta.Should().Be(26.97m);
         _ = JsonDocument.Parse(envio.PayloadJson).RootElement.GetProperty("lines")[0].GetProperty("unitPrice").GetDecimal().Should().Be(8.99m);
+    }
+
+    // Beta accepts almost anything, so the rejection is written by hand and the rest of the path is real
+    [SunatApiRealFact]
+    public async Task Reemitir_FacturaMarkedAsRejected_IsAcceptedUnderTheNextNumber()
+    {
+        var e = await CrearEmpresaConectadaAsync();
+        var loteId = await ProductoAsync(e, "Amoxicilina 500mg", 50m);
+        var venta = await VenderAsync(e, 50m, [Linea(loteId, 1m)], new
+        {
+            tipoComprobante = TipoComprobante.Factura,
+            clienteFactura = new { ruc = NuevoRuc(), razonSocial = "Clinica Equivocada SAC" }
+        });
+        var factura = await ComprobanteDeVentaAsync(venta.VentaId);
+        _ = await EsperarAsync(e, factura.Id, EstadoEnvioSunat.Aceptado);
+        _ = await DbContext.SUNATEnvios.IgnoreQueryFilters().Where(x => x.ComprobanteId == factura.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Estado, EstadoEnvioSunat.Rechazado));
+
+        var respuesta = await e.Http.PostAsJsonAsync($"/api/v1/sunat/comprobantes/{factura.Id}/reemitir", new { cliente = new { tipoDocumento = "6", numero = NuevoRuc(), nombre = "Clinica Los Andes SAC" } });
+        var texto = await respuesta.Content.ReadAsStringAsync();
+        _ = respuesta.IsSuccessStatusCode.Should().BeTrue(because: texto);
+        var envio = await EsperarAsync(e, JsonDocument.Parse(texto).RootElement.GetProperty("comprobanteId").GetGuid(), EstadoEnvioSunat.Aceptado);
+
+        _ = envio.Number.Should().Be(2);
+    }
+
+    // The deadline cannot be reached with a document of today, so only the answer of the void is written by hand
+    [SunatApiRealFact]
+    public async Task NotaAnulacion_MixedTaxesBoleta_IsAcceptedWithReason01()
+    {
+        var e = await CrearEmpresaConectadaAsync();
+        var gravado = await ProductoAsync(e, "Jarabe gravado", 11.8m);
+        var exonerado = await ProductoAsync(e, "Producto exonerado", 10m, AfectacionIgv.Exonerado);
+        var venta = await VenderAsync(e, 55.4m, [Linea(gravado, 3m), Linea(exonerado, 2m)]);
+        var boleta = await ComprobanteDeVentaAsync(venta.VentaId);
+        _ = await EsperarAsync(e, boleta.Id, EstadoEnvioSunat.Aceptado);
+        _ = (await e.Http.PutAsJsonAsync($"/api/v1/ventas/{venta.VentaId}/anular", "Error de cobro")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _ = await DbContext.SUNATEnvios.IgnoreQueryFilters().Where(x => x.ComprobanteId == boleta.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Estado, EstadoEnvioSunat.Fallido).SetProperty(x => x.EsBaja, true).SetProperty(x => x.UltimoCodigo, SunatEnvio.BajaFueraDePlazo));
+
+        var respuesta = await e.Http.PostAsync($"/api/v1/sunat/comprobantes/{boleta.Id}/nota-anulacion", null);
+        var texto = await respuesta.Content.ReadAsStringAsync();
+        _ = respuesta.IsSuccessStatusCode.Should().BeTrue(because: texto);
+        var nota = await EsperarAsync(e, JsonDocument.Parse(texto).RootElement.GetProperty("comprobanteId").GetGuid(), EstadoEnvioSunat.Aceptado);
+
+        _ = nota.SunatCode.Should().Be("0");
+        _ = nota.PayloadJson.Should().Contain("\"reasonCode\":\"01\"");
+        _ = (await EnvioAsync(boleta.Id)).Estado.Should().Be(EstadoEnvioSunat.Aceptado);
     }
 
     [SunatApiRealFact]

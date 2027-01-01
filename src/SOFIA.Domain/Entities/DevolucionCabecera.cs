@@ -133,6 +133,12 @@ public sealed class DevolucionCabecera : BaseEntity
         return Result.Success();
     }
 
+    // The credited document was rejected and issued again, so the return follows the new one
+    public void CambiarComprobanteOrigen(Guid comprobanteId) => ComprobanteOrigenId = comprobanteId;
+
+    // The credit note was rejected and issued again under a new number
+    public void CambiarNotaCredito(Guid notaId) => ComprobanteNcId = notaId;
+
     // The refund leaves the drawer of the given cash session, so cash refunds reduce that session's arqueo
     public Result RegistrarReembolso(Guid sesionId, decimal montoReembolsado, Enums.MetodoPago metodoReembolso)
     {

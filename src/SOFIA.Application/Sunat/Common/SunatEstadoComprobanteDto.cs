@@ -23,5 +23,12 @@ public record SunatEstadoComprobanteDto(
     DateTime? AceptadoUtc,
     bool PuedeReintentar,
     bool DocumentoDisponible,
+    bool PuedeReemitir,
+    bool PuedeEmitirNotaAnulacion,
+    bool Reemplazado,
+    string ClienteTipoDocumento,
+    string ClienteNumero,
+    string ClienteNombre,
+    string? ClienteDireccion,
     string FormatoImpresion,
     bool FacturacionHabilitada);

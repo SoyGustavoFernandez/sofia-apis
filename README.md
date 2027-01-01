@@ -256,6 +256,8 @@ Todos los errores son `ProblemDetails` con `code`. Las enumeraciones viajan como
 | `GET /api/v1/sunat/comprobantes/{id}/xml` | `Ventas:Leer` | XML firmado (`application/xml`). |
 | `GET /api/v1/sunat/comprobantes/{id}/cdr` | `Ventas:Leer` | CDR de SUNAT (`application/zip`). |
 | `POST /api/v1/sunat/comprobantes/{id}/reintentar` | `Ventas:Actualizar` | `204`. Solo para `Fallido` (vuelve a la cola; si la API nunca recibió el documento, el JSON se reconstruye con el mismo `externalId`) o `Pendiente` (solo lo adelanta). Una baja fallida vuelve a `BajaEnCurso`. |
+| `POST /api/v1/sunat/comprobantes/{id}/reemitir` | `Ventas:Actualizar` | `200` con el comprobante nuevo. Solo para `Rechazado`, una sola vez: el número rechazado queda usado y la misma operación sale con el siguiente. El cuerpo `{ "cliente": { tipoDocumento, numero, nombre, direccion } }` es opcional y corrige al cliente de una boleta o factura. Las devoluciones pasan a apuntar al comprobante nuevo. |
+| `POST /api/v1/sunat/comprobantes/{id}/nota-anulacion` | `Ventas:Actualizar` | `200` con la nota de crédito. Solo cuando venció el plazo de la baja: emite una nota por el total con motivo `01`. No toca stock ni caja, porque la venta ya se anuló en SOFIA. |
 | `GET /api/v1/empresas/{id}/facturacion-sunat` | Operador de plataforma | `{ empresaId, configurada, habilitado, desdeUtc, tieneApiKey, tieneWebhookSecret, integracionDisponible, rutaWebhook }`. **Nunca** devuelve los secretos. |
 | `PUT /api/v1/empresas/{id}/facturacion-sunat` | Operador de plataforma | Cuerpo `{ apiKey?, webhookSecret?, habilitado, desdeUtc }`, responde `204`. `apiKey` es obligatoria la primera vez; un secreto en `null` conserva el guardado. Queda auditado (`SUNAT_CONFIG_GUARDAR`). |
 | `POST /api/v1/webhooks/sunat/{empresaId}` | Anónimo con firma | Solo para sunat-billing-api: cabecera `X-Webhook-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, t + "." + cuerpo)>`, tolerancia de 5 minutos, cuerpo de hasta 64 KB. |
@@ -297,11 +299,11 @@ Los errores que devuelve sunat-billing-api al pedir PDF, XML o CDR se reenvían 
 
 - **Una sola instancia de la API**: el worker no reparte la cola entre réplicas; dos instancias podrían procesar el mismo envío a la vez (el `externalId` evita el doble cobro, pero no el trabajo duplicado). No escales la Container App a más de una réplica.
 - El **backoff por credenciales rechazadas** (401/403 de la API) vive en memoria y se reinicia al reiniciar la API.
-- No hay **descuentos por línea, líneas gratuitas ni notas de débito** en SOFIA (el cliente HTTP sí expone las notas de débito).
-- Un comprobante **`Rechazado`** por SUNAT no tiene flujo de corrección: hay que emitir otro documento por fuera.
-- **Baja fuera de plazo**: si SUNAT ya no acepta la baja (`Void.Document.DeadlineExceeded`), el envío queda `Fallido` y no hay flujo para emitir la nota de crédito con motivo `01` que corresponde.
+- No hay **líneas gratuitas ni notas de débito** en SOFIA (el cliente HTTP sí expone las notas de débito).
+- Un comprobante **`Rechazado`** se corrige a mano con `reemitir`: SOFIA no lo reemite sola ni cambia una boleta por factura.
+- **Baja fuera de plazo**: la nota de crédito con motivo `01` la emite una persona con `nota-anulacion`; SOFIA solo avisa que hace falta (`Void.Document.DeadlineExceeded`).
 - La **carga masiva** de medicamentos y sucursales no tiene afectación IGV, código de establecimiento ni formato de impresión: usa los valores por defecto.
-- El recorrido real (SOFIA, sunat-billing-api y **SUNAT Beta**) se prueba con la categoría `SunatApiReal`: boleta, factura, línea con descuento, notas de crédito y bajas. No corre en CI porque depende de un servicio externo; sin sus variables aparece como omitida. **Producción de SUNAT aún no se probó**, y el webhook real tampoco.
+- El recorrido real (SOFIA, sunat-billing-api y **SUNAT Beta**) se prueba con la categoría `SunatApiReal`: boleta, factura, línea con descuento, notas de crédito, bajas, reemisión y nota de anulación (en estas dos, el rechazo y el plazo vencido se simulan, porque Beta no los produce). No corre en CI porque depende de un servicio externo; sin sus variables aparece como omitida. **Producción de SUNAT aún no se probó**, y el webhook real tampoco.
 - Para ejecutarla, levanta sunat-billing-api y define `SUNAT_BILLING_E2E_URL`, `SUNAT_BILLING_E2E_PLATFORM_KEY`, `SUNAT_BILLING_E2E_SOL_USER` y `SUNAT_BILLING_E2E_SOL_PASSWORD` (las credenciales públicas de Beta están en el README de esa API): `dotnet test src/SOFIA.IntegrationTests --filter "Category=SunatApiReal"`. Cada prueba registra una empresa ficticia en esa API, así que no la apuntes a producción.
 
 ### Devoluciones y reembolsos
@@ -359,7 +361,7 @@ Toda petición pasa por estos behaviors, en este orden:
 3. `TransactionBehavior<,>`: abre una transacción por cada command (`ICommand`); las queries no.
 4. `AuditBehavior<,>`: para los commands sensibles (`IAuditableCommand`) registra un evento en `Auditoria_Eventos_Seguridad` dentro de la misma transacción.
 
-**Operaciones auditadas** (quién, qué, cuándo, IP): anulación de ventas, devoluciones, ajustes directos de stock, apertura y cierre de caja, roles, permisos, cuentas y sucursales asignadas, cambio y restablecimiento de contraseña, series fiscales, edición de la empresa, configuración de la facturación electrónica (`SUNAT_CONFIG_GUARDAR`) y reintento manual de envíos a SUNAT (`SUNAT_ENVIO_REINTENTAR`).
+**Operaciones auditadas** (quién, qué, cuándo, IP): anulación de ventas, devoluciones, ajustes directos de stock, apertura y cierre de caja, roles, permisos, cuentas y sucursales asignadas, cambio y restablecimiento de contraseña, series fiscales, edición de la empresa, configuración de la facturación electrónica (`SUNAT_CONFIG_GUARDAR`), reintento manual de envíos a SUNAT (`SUNAT_ENVIO_REINTENTAR`), reemisión de rechazados (`SUNAT_REEMITIR`) y nota de crédito por baja fuera de plazo (`SUNAT_NOTA_ANULACION`).
 
 ### Contrato de errores
 Errores en formato `ProblemDetails` con la extensión `code` (clave i18n del frontend). Los conflictos de concurrencia y los duplicados responden `409`.
@@ -525,7 +527,7 @@ En push o PR a `main` y los lunes: build con SonarAnalyzer más pruebas unitaria
 | **Cifrado de PII en Reposo** | Los datos de pacientes y recetas no están cifrados a nivel de columna en SQL Server. |
 | **Privilegios de Base de Datos** | El entorno local y `docker-compose` usan la cuenta de superusuario `sa`. Falta configurar un usuario de aplicación con mínimo privilegio. |
 | **Endpoint de Anonimización** | `POST /api/v1/auditoria/anonimizar` responde `501 Not Implemented`. |
-| **SUNAT** | La emisión electrónica pasa por sunat-billing-api y tiene límites propios (una sola instancia de la API, sin descuentos ni notas de débito, sin flujo de corrección de rechazados, probada solo contra SUNAT Beta): ver [Límites conocidos de la facturación electrónica](#límites-conocidos-de-la-facturación-electrónica). Sin `SunatBilling:BaseUrl` los comprobantes quedan como `NoEnviado`. |
+| **SUNAT** | La emisión electrónica pasa por sunat-billing-api y tiene límites propios (una sola instancia de la API, sin notas de débito, probada solo contra SUNAT Beta): ver [Límites conocidos de la facturación electrónica](#límites-conocidos-de-la-facturación-electrónica). Sin `SunatBilling:BaseUrl` los comprobantes quedan como `NoEnviado`. |
 | **Consulta de auditoría** | Los eventos se registran en `Auditoria_Eventos_Seguridad`, pero no existe ninguna consulta ni endpoint para leerlos: hoy solo se pueden revisar directamente en la base de datos. |
 | **Imagen de receta** | La imagen original se envía a Gemini para el OCR; solo el texto extraído se anonimiza antes del segundo paso. |
 | **Cuarentena DIGEMID** | No hay operación para liberar o resolver una cuarentena registrada. |

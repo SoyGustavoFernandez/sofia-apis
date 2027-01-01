@@ -38,6 +38,8 @@ public static class AuditEventos
     public const string DatosTitularGuardar = "DATOS_TITULAR_GUARDAR";
     public const string SunatConfigGuardar = "SUNAT_CONFIG_GUARDAR";
     public const string SunatEnvioReintentar = "SUNAT_ENVIO_REINTENTAR";
+    public const string SunatComprobanteReemitir = "SUNAT_REEMITIR";
+    public const string SunatNotaAnulacion = "SUNAT_NOTA_ANULACION";
     public const string LoginOk = "LOGIN_OK";
     public const string LoginFallido = "LOGIN_FALLIDO";
     public const string CuentaBloqueo = "CUENTA_BLOQUEO";

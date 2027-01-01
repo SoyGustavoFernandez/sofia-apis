@@ -16,6 +16,10 @@ public sealed class SunatEnvio : BaseEntity
     public const int SunatCodeMaxLength = 10;
     public const int SunatMessageMaxLength = 500;
 
+    // Answer of the billing API when SUNAT no longer takes the void, a credit note is needed instead
+    public const string BajaFueraDePlazo = "Void.Document.DeadlineExceeded";
+    public const string AnuladoConNota = "Sunat.Baja.NotaCredito";
+
     private static readonly TimeSpan SiguienteConsulta = TimeSpan.FromMinutes(1);
 
     private SunatEnvio() { }
@@ -55,6 +59,9 @@ public sealed class SunatEnvio : BaseEntity
 
     // Final states, nothing reprocesses them
     public bool EstaCerrado => Estado is EstadoEnvioSunat.Rechazado or EstadoEnvioSunat.DadoDeBaja;
+
+    // The void came too late, so only a credit note can cancel the document
+    public bool RequiereNotaDeAnulacion => Estado == EstadoEnvioSunat.Fallido && EsBaja && UltimoCodigo == BajaFueraDePlazo;
 
     // True when the stored payload must be posted, otherwise the document is only queried or voided
     public bool RequiereEmision => Estado == EstadoEnvioSunat.Pendiente || (Estado == EstadoEnvioSunat.EnProceso && DocumentoApiId is null);
@@ -169,6 +176,20 @@ public sealed class SunatEnvio : BaseEntity
 
         EsBaja = true;
         Reencolar(EstadoEnvioSunat.BajaEnCurso);
+        return Result.Success();
+    }
+
+    // The document stays accepted in SUNAT and the credit note cancels it, so the void is over
+    public Result CerrarBajaConNota()
+    {
+        if (!RequiereNotaDeAnulacion)
+        {
+            return Result.Failure(Error.Conflict("SunatEnvio.NotaAnulacion.NoPermitida", "Only a document whose void deadline passed is cancelled with a credit note."), 409);
+        }
+
+        Estado = EstadoEnvioSunat.Aceptado;
+        EsBaja = false;
+        UltimoCodigo = AnuladoConNota;
         return Result.Success();
     }
 

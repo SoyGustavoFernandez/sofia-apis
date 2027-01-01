@@ -16,6 +16,7 @@ public static class AuditTablas
     public const string PlataformaDatosTitular = "Plataforma_Datos_Titular";
     public const string SunatConfiguraciones = "SUNAT_Configuracion";
     public const string SunatEnvios = "SUNAT_Envios";
+    public const string SunatComprobantes = "SUNAT_Comprobantes_Emitidos";
     public const string Empleados = "Empleados";
     public const string Cuarentena = "DIGEMID_Inventario_Cuarentena";
     public const string ActasDestruccion = "DIGEMID_Actas_Destruccion";

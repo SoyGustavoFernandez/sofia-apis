@@ -38,11 +38,12 @@ public class GetVentaByIdQueryHandler(
                 .ThenInclude(d => d.PresentacionVenta)
             .FirstOrDefaultAsync(v => v.Id == request.Id, cancellationToken);
 
+        // The latest one is in force, an earlier one was rejected by SUNAT and replaced
         var comprobante = await context.SUNATComprobantesEmitidos
             .Include(c => c.Serie)
             .Where(c => c.TransaccionId == request.Id && !c.IsDeleted)
             .Where(ComprobanteVentaFilters.EsBoletaOFactura)
-            .OrderBy(c => c.FechaEmision)
+            .OrderByDescending(c => c.FechaEmision)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (venta == null)

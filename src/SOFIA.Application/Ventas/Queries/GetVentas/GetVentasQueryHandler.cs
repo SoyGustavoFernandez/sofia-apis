@@ -56,12 +56,15 @@ public class GetVentasQueryHandler(
         var ventaIds = paginatedEntities.Items.Select(v => v.Id).ToList();
 
         // 2. Fetch the page's own boletas/facturas separately (in-memory join, avoids the paginated-projection bug).
-        var comprobantes = await context.SUNATComprobantesEmitidos
+        var emitidos = await context.SUNATComprobantesEmitidos
             .AsNoTracking()
             .Include(c => c.Serie)
             .Where(c => ventaIds.Contains(c.TransaccionId) && !c.IsDeleted)
             .Where(ComprobanteVentaFilters.EsBoletaOFactura)
-            .ToDictionaryAsync(c => c.TransaccionId, cancellationToken);
+            .ToListAsync(cancellationToken);
+
+        // The latest one is in force, an earlier one was rejected by SUNAT and replaced
+        var comprobantes = emitidos.GroupBy(c => c.TransaccionId).ToDictionary(g => g.Key, g => g.MaxBy(c => c.FechaEmision)!);
 
         // 3. Fetch related display fields via a Select projection (no Include, safe with the page's id list).
         var extras = await context.Ventas

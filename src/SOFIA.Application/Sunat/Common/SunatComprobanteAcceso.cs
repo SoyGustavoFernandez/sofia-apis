@@ -60,7 +60,7 @@ public static class SunatComprobanteAcceso
         client.Habilitado && await context.SUNATConfiguraciones.AnyAsync(c => c.Habilitado, cancellationToken);
 
     public static SunatEstadoComprobanteDto ToDto(
-        SunatComprobanteEmitido comprobante, SunatSerieFiscal? serie, SunatEnvio? envio, string formatoImpresion, bool facturacionHabilitada)
+        SunatComprobanteEmitido comprobante, SunatSerieFiscal? serie, SunatEnvio? envio, string formatoImpresion, bool facturacionHabilitada, bool reemplazado)
     {
         var prefijo = serie?.PrefijoSerie ?? envio?.Series ?? string.Empty;
         return new SunatEstadoComprobanteDto(
@@ -83,8 +83,31 @@ public static class SunatComprobanteAcceso
             envio?.AcceptedAtUtc,
             envio?.Estado is EstadoEnvioSunat.Fallido or EstadoEnvioSunat.Pendiente,
             envio?.DocumentoApiId is not null,
+            !reemplazado && PuedeReemitir(comprobante, serie?.TipoComprobante, envio),
+            envio?.RequiereNotaDeAnulacion ?? false,
+            reemplazado,
+            comprobante.TipoDocIdentidadCliente,
+            comprobante.NumeroIdentidadCliente,
+            comprobante.RazonSocialCliente,
+            comprobante.DireccionCliente,
             formatoImpresion,
             facturacionHabilitada);
+    }
+
+    // A voided sale needs no boleta or factura, while the credit note that cancels one is still due
+    public static bool PuedeReemitir(SunatComprobanteEmitido comprobante, TipoComprobante? tipo, SunatEnvio? envio) =>
+        envio?.Estado == EstadoEnvioSunat.Rechazado
+        && (tipo == TipoComprobante.NotaCredito
+            || (tipo is TipoComprobante.Boleta or TipoComprobante.Factura && comprobante.EstadoAceptacion != EstadoComprobanteSunat.Anulado));
+
+    // Active series of the same type, branch and letter; the one of the document wins while it is active
+    public static async Task<SunatSerieFiscal?> SerieActivaAsync(
+        IApplicationDbContext context, Guid sucursalId, TipoComprobante tipo, char letra, Guid? preferida, CancellationToken cancellationToken)
+    {
+        var activas = await context.SUNATSeriesFiscales.AsNoTracking()
+            .Where(s => s.SucursalId == sucursalId && s.TipoComprobante == tipo && s.EstadoSerie == SunatSerieFiscal.EstadoActiva && !s.IsDeleted)
+            .ToListAsync(cancellationToken);
+        return activas.Find(s => s.Id == preferida) ?? activas.Find(s => s.PrefijoSerie[0] == letra);
     }
 
     // A malformed stored value shows no warnings instead of breaking the status screen

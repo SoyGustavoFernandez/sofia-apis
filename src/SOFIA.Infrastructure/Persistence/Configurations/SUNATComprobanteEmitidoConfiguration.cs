@@ -112,6 +112,9 @@ public sealed class SunatComprobanteEmitidoConfiguration : IEntityTypeConfigurat
             .HasColumnName("URL_Publica_Verificacion")
             .HasMaxLength(500);
 
+        _ = builder.Property(x => x.ReemplazaComprobanteId).HasColumnName("Reemplaza_Comprobante_ID");
+        _ = builder.Property(x => x.AnulaComprobanteId).HasColumnName("Anula_Comprobante_ID");
+
         // Audit properties mapping
         _ = builder.Property(x => x.CreatedAt).HasColumnName("CreatedAt");
         _ = builder.Property(x => x.CreatedBy).HasColumnName("CreatedBy");
@@ -131,6 +134,26 @@ public sealed class SunatComprobanteEmitidoConfiguration : IEntityTypeConfigurat
             .WithMany()
             .HasForeignKey(x => x.SerieId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        _ = builder.HasOne<SunatComprobanteEmitido>()
+            .WithMany()
+            .HasForeignKey(x => x.ReemplazaComprobanteId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        _ = builder.HasOne<SunatComprobanteEmitido>()
+            .WithMany()
+            .HasForeignKey(x => x.AnulaComprobanteId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // A rejected document is replaced once
+        _ = builder.HasIndex(x => x.ReemplazaComprobanteId)
+            .HasDatabaseName(SerieFiscalIndexes.ReemplazoUnico)
+            .HasFilter("[Reemplaza_Comprobante_ID] IS NOT NULL")
+            .IsUnique();
+
+        _ = builder.HasIndex(x => x.AnulaComprobanteId)
+            .HasDatabaseName("IX_SUNAT_Comprobantes_Emitidos_Anula")
+            .HasFilter("[Anula_Comprobante_ID] IS NOT NULL");
 
         // A fiscal number is issued once per series, deleted or not
         _ = builder.HasIndex(x => new { x.SerieId, x.NumeroCorrelativo })

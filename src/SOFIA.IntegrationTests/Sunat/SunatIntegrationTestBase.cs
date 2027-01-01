@@ -21,6 +21,8 @@ namespace SOFIA.IntegrationTests.Sunat;
 // Shared arrangement of the billing flow tests: real endpoints, handlers and SQL Server, the billing API is the fake of the factory
 public abstract class SunatIntegrationTestBase : IDisposable
 {
+    private static readonly int[] PesosRuc = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+
     protected readonly SunatWebAppFactory Factory;
     protected readonly ISender Sender;
     protected readonly ApplicationDbContext DbContext;
@@ -48,6 +50,16 @@ public abstract class SunatIntegrationTestBase : IDisposable
     {
         _scope.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    // A fictional RUC with a correct check digit
+    protected static string NuevoRuc()
+    {
+        var cuerpo = "20" + string.Concat(Enumerable.Range(0, 8).Select(_ => RandomNumberGenerator.GetInt32(10)));
+        var resto = 11 - (cuerpo.Select((c, i) => (c - '0') * PesosRuc[i]).Sum() % 11);
+        var ruc = cuerpo + (resto % 10);
+        _ = SunatRuc.EsValido(ruc).Should().BeTrue();
+        return ruc;
     }
 
     // Signs up a company through the real sign-up, adds B/F series and an open drawer, and stores its billing credentials

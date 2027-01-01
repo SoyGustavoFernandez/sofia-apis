@@ -22,7 +22,8 @@ public class GetSunatEstadoComprobanteQueryHandler(IApplicationDbContext context
         var serie = await context.SUNATSeriesFiscales.IgnoreQueryFilters([QueryFilters.SoftDelete]).AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == comprobante.SerieId, cancellationToken);
         var habilitada = await SunatComprobanteAcceso.FacturacionHabilitadaAsync(context, client, cancellationToken);
+        var reemplazado = await context.SUNATComprobantesEmitidos.AnyAsync(c => c.ReemplazaComprobanteId == comprobante.Id, cancellationToken);
 
-        return Result.Success(SunatComprobanteAcceso.ToDto(comprobante, serie, envio, formato, habilitada));
+        return Result.Success(SunatComprobanteAcceso.ToDto(comprobante, serie, envio, formato, habilitada, reemplazado));
     }
 }

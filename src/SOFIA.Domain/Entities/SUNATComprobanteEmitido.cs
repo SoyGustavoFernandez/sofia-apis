@@ -38,6 +38,12 @@ public sealed class SunatComprobanteEmitido : BaseEntity
     public string? RutaArchivoCdr { get; private set; }
     public string? UrlPublicaVerificacion { get; private set; }
 
+    // Document rejected by SUNAT that this one corrects with a new number
+    public Guid? ReemplazaComprobanteId { get; private set; }
+
+    // Document this credit note cancels in full because SUNAT no longer took its void
+    public Guid? AnulaComprobanteId { get; private set; }
+
     // Navigation Properties
     public Venta? Transaccion { get; }
     public SunatSerieFiscal? Serie { get; }
@@ -186,6 +192,42 @@ public sealed class SunatComprobanteEmitido : BaseEntity
 
         return Result.Success();
     }
+
+    // Same operation under a new number, the rejected one is used up; a corrected customer replaces the stored one
+    public Result<SunatComprobanteEmitido> Reemitir(Guid serieId, int numeroCorrelativo, ClienteComprobanteFiscal? cliente = null)
+    {
+        var nuevo = Copiar(serieId, numeroCorrelativo, cliente ?? new(TipoDocIdentidadCliente, NumeroIdentidadCliente, RazonSocialCliente, DireccionCliente));
+        if (nuevo.IsSuccess)
+        {
+            nuevo.Value.ReemplazaComprobanteId = Id;
+            nuevo.Value.AnulaComprobanteId = AnulaComprobanteId;
+        }
+
+        return nuevo;
+    }
+
+    // Credit note for the full amount, the way to cancel an accepted document once its void deadline passed
+    public Result<SunatComprobanteEmitido> CrearNotaDeAnulacion(Guid serieId, int numeroCorrelativo)
+    {
+        var nota = Copiar(serieId, numeroCorrelativo, new(TipoDocIdentidadCliente, NumeroIdentidadCliente, RazonSocialCliente, DireccionCliente));
+        if (nota.IsSuccess)
+        {
+            nota.Value.AnulaComprobanteId = Id;
+        }
+
+        return nota;
+    }
+
+    // A credit note SUNAT never saw cannot be dated before the document that replaced the one it credits
+    public void ReprogramarEmision(DateTime fechaEmisionUtc) => FechaEmision = fechaEmisionUtc;
+
+    private Result<SunatComprobanteEmitido> Copiar(Guid serieId, int numeroCorrelativo, ClienteComprobanteFiscal cliente) => Create(
+        TransaccionId, serieId, numeroCorrelativo,
+        cliente.TipoDocumento, cliente.Numero, cliente.Nombre,
+        MontoGravadoIgv, MontoExonerado, MontoTotalIgv, MontoTotalVenta,
+        null, EstadoComprobanteSunat.NoEnviado, null, null, null,
+        DateTime.UtcNow, MontoInafecto, cliente.Direccion,
+        EmisorRazonSocial, EmisorRuc, EmisorDireccion);
 
     // Voiding the sale voids its document locally; reporting the voiding to SUNAT is left to the future OSE/PSE integration
     public Result Anular()

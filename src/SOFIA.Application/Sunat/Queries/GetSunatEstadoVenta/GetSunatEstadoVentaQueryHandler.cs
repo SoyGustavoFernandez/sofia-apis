@@ -48,8 +48,9 @@ public class GetSunatEstadoVentaQueryHandler(IApplicationDbContext context, ICur
 
         var formato = await SunatComprobanteAcceso.FormatoDeSucursalAsync(context, sucursalVenta.Value, cancellationToken);
         var habilitada = await SunatComprobanteAcceso.FacturacionHabilitadaAsync(context, client, cancellationToken);
+        var reemplazados = comprobantes.Select(c => c.ReemplazaComprobanteId).ToHashSet();
         var dtos = comprobantes
-            .Select(c => SunatComprobanteAcceso.ToDto(c, series.GetValueOrDefault(c.SerieId), envios.GetValueOrDefault(c.Id), formato, habilitada))
+            .Select(c => SunatComprobanteAcceso.ToDto(c, series.GetValueOrDefault(c.SerieId), envios.GetValueOrDefault(c.Id), formato, habilitada, reemplazados.Contains(c.Id)))
             .ToList();
 
         return Result.Success(new SunatEstadoVentaDto(request.VentaId, habilitada, formato, dtos));

@@ -1,13 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SOFIA.Application.CatalogoServicios.Commands.CreateServicioCatalogo;
-using SOFIA.Application.Sunat;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
 using SOFIA.Infrastructure.Sunat;
@@ -18,22 +16,6 @@ namespace SOFIA.IntegrationTests.Sunat;
 [Collection(SunatFacturacionCollection.Name)]
 public class SunatVentasIntegrationTests(SunatWebAppFactory factory) : SunatIntegrationTestBase(factory)
 {
-    private static readonly int[] PesosRuc = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-
-    private static string NuevoRuc()
-    {
-        var cuerpo = "20" + string.Concat(Enumerable.Range(0, 8).Select(_ => RandomNumberGenerator.GetInt32(10)));
-        var digito = (11 - (cuerpo.Select((c, i) => (c - '0') * PesosRuc[i]).Sum() % 11)) switch
-        {
-            10 => 0,
-            11 => 1,
-            var d => d
-        };
-        var ruc = cuerpo + digito;
-        _ = SunatRuc.EsValido(ruc).Should().BeTrue();
-        return ruc;
-    }
-
     private static JsonElement Cuerpo(RecordedSunatRequest request) => JsonDocument.Parse(request.Body).RootElement;
 
     private List<RecordedSunatRequest> Emisiones(EscenarioSunat e) =>

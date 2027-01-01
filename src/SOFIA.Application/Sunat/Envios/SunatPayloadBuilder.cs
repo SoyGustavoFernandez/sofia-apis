@@ -28,8 +28,9 @@ public sealed class SunatPayloadBuilder(IApplicationDbContext context)
             return await ConstruirNotaAsync(comprobante, serie, empresaId, desdeUtc, cancellationToken);
         }
 
-        // The sale id is the externalId, so this sale can never be billed twice
-        var identidad = new Identidad(comprobante.TransaccionId.ToString(), TipoSunat(serie?.TipoComprobante) ?? "00", serie?.PrefijoSerie ?? string.Empty, comprobante.NumeroCorrelativo);
+        // The sale id is the externalId, so this sale can never be billed twice; a replacement needs its own because the rejected one used it
+        var externalId = comprobante.ReemplazaComprobanteId is null ? comprobante.TransaccionId : comprobante.Id;
+        var identidad = new Identidad(externalId.ToString(), TipoSunat(serie?.TipoComprobante) ?? "00", serie?.PrefijoSerie ?? string.Empty, comprobante.NumeroCorrelativo);
         if (serie is null)
         {
             return Fallo(identidad, "Sunat.Serie.NoEncontrada", "The series of the document does not exist.");
@@ -61,37 +62,7 @@ public sealed class SunatPayloadBuilder(IApplicationDbContext context)
             return Fallo(identidad, "Sunat.Venta.NoEncontrada", "The sale of the document does not exist in the company.");
         }
 
-        var detalles = await Vigentes(context.DetallesVenta).Where(d => d.VentaId == venta.Id).OrderBy(d => d.Id).ToListAsync(cancellationToken);
-        var servicios = await Vigentes(context.VentasServicios).Where(s => s.VentaId == venta.Id).OrderBy(s => s.Id).ToListAsync(cancellationToken);
-        var productos = await ProductosPorLoteAsync(detalles.Select(d => d.LoteId), cancellationToken);
-
-        var presentacionIds = detalles.Where(d => d.PresentacionVentaId is not null).Select(d => d.PresentacionVentaId!.Value).Distinct().ToList();
-        var presentaciones = await PorReferencia(context.PresentacionesVenta).Where(p => presentacionIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
-
-        var servicioIds = servicios.Select(s => s.ServicioId).Distinct().ToList();
-        var nombresServicio = await PorReferencia(context.ServiciosCatalogo).Where(s => servicioIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Nombre, cancellationToken);
-
-        var lineasProducto = new List<LineaProducto>();
-        foreach (var detalle in detalles)
-        {
-            if (!productos.TryGetValue(detalle.LoteId, out var producto))
-            {
-                return Fallo(identidad, "Sunat.Producto.NoEncontrado", "A sold product does not exist.");
-            }
-
-            lineasProducto.Add(LineaDeVenta(detalle, producto, presentaciones));
-        }
-
-        var lineasServicio = servicios
-            .Select(s => new SunatLine(null, SunatTexto.Linea(nombresServicio.GetValueOrDefault(s.ServicioId), 500, "SERVICIO"), UnidadServicio, 1m, s.Precio, SunatTaxTypes.From(s.AfectacionIgv)))
-            .ToList();
-
-        // Presentations are billed as sold; when their stored price no longer adds up, the base unit lines are tried
-        List<SunatLine> comoSeVendio = [.. lineasProducto.Select(l => l.Presentacion ?? l.Base), .. lineasServicio];
-        List<SunatLine> enUnidadBase = [.. lineasProducto.Select(l => l.Base), .. lineasServicio];
-        var lineas = Total(comoSeVendio) == comprobante.MontoTotalVenta ? comoSeVendio : enUnidadBase;
-
-        var error = ValidarLineas(lineas, comprobante.MontoTotalVenta);
+        var (lineas, error) = await LineasDeVentaAsync(venta, comprobante.MontoTotalVenta, cancellationToken);
         if (error is not null)
         {
             return Fallo(identidad, error);
@@ -117,18 +88,57 @@ public sealed class SunatPayloadBuilder(IApplicationDbContext context)
         return new SunatEnvioBorrador(identidad.ExternalId, identidad.DocumentType, identidad.Series, identidad.Number, SunatRutas.Invoices, SunatJson.Serialize(request), null);
     }
 
+    // Every product and service of the sale, shared by its boleta or factura and by the credit note that cancels it in full
+    private async Task<(List<SunatLine> Lineas, Error? Error)> LineasDeVentaAsync(Venta venta, decimal esperado, CancellationToken cancellationToken)
+    {
+        var detalles = await Vigentes(context.DetallesVenta).Where(d => d.VentaId == venta.Id).OrderBy(d => d.Id).ToListAsync(cancellationToken);
+        var servicios = await Vigentes(context.VentasServicios).Where(s => s.VentaId == venta.Id).OrderBy(s => s.Id).ToListAsync(cancellationToken);
+        var productos = await ProductosPorLoteAsync(detalles.Select(d => d.LoteId), cancellationToken);
+
+        var presentacionIds = detalles.Where(d => d.PresentacionVentaId is not null).Select(d => d.PresentacionVentaId!.Value).Distinct().ToList();
+        var presentaciones = await PorReferencia(context.PresentacionesVenta).Where(p => presentacionIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var servicioIds = servicios.Select(s => s.ServicioId).Distinct().ToList();
+        var nombresServicio = await PorReferencia(context.ServiciosCatalogo).Where(s => servicioIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Nombre, cancellationToken);
+
+        var lineasProducto = new List<LineaProducto>();
+        foreach (var detalle in detalles)
+        {
+            if (!productos.TryGetValue(detalle.LoteId, out var producto))
+            {
+                return ([], Error.Validation("Sunat.Producto.NoEncontrado", "A sold product does not exist."));
+            }
+
+            lineasProducto.Add(LineaDeVenta(detalle, producto, presentaciones));
+        }
+
+        var lineasServicio = servicios
+            .Select(s => new SunatLine(null, SunatTexto.Linea(nombresServicio.GetValueOrDefault(s.ServicioId), 500, "SERVICIO"), UnidadServicio, 1m, s.Precio, SunatTaxTypes.From(s.AfectacionIgv)))
+            .ToList();
+
+        // Presentations are billed as sold; when their stored price no longer adds up, the base unit lines are tried
+        List<SunatLine> comoSeVendio = [.. lineasProducto.Select(l => l.Presentacion ?? l.Base), .. lineasServicio];
+        List<SunatLine> enUnidadBase = [.. lineasProducto.Select(l => l.Base), .. lineasServicio];
+        var lineas = Total(comoSeVendio) == esperado ? comoSeVendio : enUnidadBase;
+        return (lineas, ValidarLineas(lineas, esperado));
+    }
+
     private async Task<SunatEnvioBorrador> ConstruirNotaAsync(SunatComprobanteEmitido nota, SunatSerieFiscal serie, Guid empresaId, DateTime desdeUtc, CancellationToken cancellationToken)
     {
-        var devolucion = await DeEmpresa(context.Devoluciones, empresaId).FirstOrDefaultAsync(d => d.ComprobanteNcId == nota.Id, cancellationToken);
+        var devolucion = nota.AnulaComprobanteId is null
+            ? await DeEmpresa(context.Devoluciones, empresaId).FirstOrDefaultAsync(d => d.ComprobanteNcId == nota.Id, cancellationToken)
+            : null;
 
-        // The sale id already belongs to the boleta, each return has its own externalId
-        var identidad = new Identidad((devolucion?.Id ?? nota.Id).ToString(), SunatDocumentTypes.NotaCredito, serie.PrefijoSerie, nota.NumeroCorrelativo);
-        if (devolucion is null)
+        // The sale id already belongs to the boleta, each return has its own externalId and a replaced note uses its own id
+        var externalId = nota.ReemplazaComprobanteId is null ? devolucion?.Id ?? nota.Id : nota.Id;
+        var identidad = new Identidad(externalId.ToString(), SunatDocumentTypes.NotaCredito, serie.PrefijoSerie, nota.NumeroCorrelativo);
+        var origenId = nota.AnulaComprobanteId ?? devolucion?.ComprobanteOrigenId;
+        if (origenId is null)
         {
             return Fallo(identidad, "Sunat.Devolucion.NoEncontrada", "The return of the credit note does not exist in the company.");
         }
 
-        var origen = await DeEmpresa(context.SUNATComprobantesEmitidos, empresaId).FirstOrDefaultAsync(c => c.Id == devolucion.ComprobanteOrigenId, cancellationToken);
+        var origen = await DeEmpresa(context.SUNATComprobantesEmitidos, empresaId).FirstOrDefaultAsync(c => c.Id == origenId, cancellationToken);
         var serieOrigen = origen is null ? null : await PorReferencia(context.SUNATSeriesFiscales).FirstOrDefaultAsync(s => s.Id == origen.SerieId, cancellationToken);
         var tipoOrigen = serieOrigen?.TipoComprobante is TipoComprobante.Boleta or TipoComprobante.Factura ? TipoSunat(serieOrigen.TipoComprobante) : null;
         if (origen is null || serieOrigen is null || tipoOrigen is null)
@@ -142,30 +152,20 @@ public sealed class SunatPayloadBuilder(IApplicationDbContext context)
             return Fallo(identidad, "Sunat.NotaCredito.OrigenNoEnviado", "The credited document was issued before electronic billing started.");
         }
 
-        var devueltos = await Vigentes(context.DetallesDevolucion).Where(d => d.DevolucionId == devolucion.Id).OrderBy(d => d.Id).ToListAsync(cancellationToken);
-        var detalleIds = devueltos.Select(d => d.DetalleVentaId).Distinct().ToList();
-        var vendidos = await Vigentes(context.DetallesVenta).Where(d => detalleIds.Contains(d.Id) && d.VentaId == origen.TransaccionId).ToDictionaryAsync(d => d.Id, cancellationToken);
-        var productos = await ProductosPorLoteAsync(vendidos.Values.Select(d => d.LoteId), cancellationToken);
-
-        // Same unit price and quantity SOFIA used to compute the credited amount, with the affectation of the sold line
-        var lineas = new List<SunatLine>();
-        foreach (var devuelto in devueltos)
+        var venta = await DeEmpresa(context.Ventas, empresaId).FirstOrDefaultAsync(v => v.Id == origen.TransaccionId, cancellationToken);
+        if (venta is null)
         {
-            if (!vendidos.TryGetValue(devuelto.DetalleVentaId, out var vendido) || !productos.TryGetValue(vendido.LoteId, out var producto))
-            {
-                return Fallo(identidad, "Sunat.Producto.NoEncontrado", "A returned line does not exist.");
-            }
-
-            lineas.Add(new SunatLine(Codigo(producto), Descripcion(producto.NombreComercial), UnidadProducto, devuelto.CantidadDevuelta, vendido.PrecioFijadoUnidad, SunatTaxTypes.From(vendido.AfectacionIgv)));
+            return Fallo(identidad, "Sunat.Venta.NoEncontrada", "The sale of the credited document does not exist in the company.");
         }
 
-        var error = ValidarLineas(lineas, nota.MontoTotalVenta);
+        var (lineas, error) = devolucion is null
+            ? await LineasDeVentaAsync(venta, nota.MontoTotalVenta, cancellationToken)
+            : await LineasDeDevolucionAsync(devolucion, venta.Id, nota.MontoTotalVenta, cancellationToken);
         if (error is not null)
         {
             return Fallo(identidad, error);
         }
 
-        var venta = await DeEmpresa(context.Ventas, empresaId).FirstOrDefaultAsync(v => v.Id == origen.TransaccionId, cancellationToken);
         var (fecha, hora) = SunatFechas.Lima(nota.FechaEmision);
         var request = new SunatNoteRequest
         {
@@ -175,14 +175,36 @@ public sealed class SunatPayloadBuilder(IApplicationDbContext context)
             IssueDate = fecha,
             IssueTime = hora,
             AffectedDocument = new SunatAffectedReference(tipoOrigen, serieOrigen.PrefijoSerie, origen.NumeroCorrelativo),
-            ReasonCode = devolucion.MotivoSunatCatalogo,
-            Reason = SunatTexto.Linea(devolucion.SustentoDescriptivo, 255, "DEVOLUCION"),
+            ReasonCode = devolucion?.MotivoSunatCatalogo ?? SunatMotivosNotaCredito.AnulacionOperacion,
+            Reason = devolucion is null ? SunatTexto.Linea(venta.MotivoAnulacion, 255, "ANULACION DE LA OPERACION") : SunatTexto.Linea(devolucion.SustentoDescriptivo, 255, "DEVOLUCION"),
             PricesIncludeIgv = true,
-            Branch = venta is null ? null : await SucursalAsync(venta.SucursalId, cancellationToken),
+            Branch = await SucursalAsync(venta.SucursalId, cancellationToken),
             Lines = lineas
         };
 
         return new SunatEnvioBorrador(identidad.ExternalId, identidad.DocumentType, identidad.Series, identidad.Number, SunatRutas.CreditNotes, SunatJson.Serialize(request), null);
+    }
+
+    private async Task<(List<SunatLine> Lineas, Error? Error)> LineasDeDevolucionAsync(DevolucionCabecera devolucion, Guid ventaId, decimal esperado, CancellationToken cancellationToken)
+    {
+        var devueltos = await Vigentes(context.DetallesDevolucion).Where(d => d.DevolucionId == devolucion.Id).OrderBy(d => d.Id).ToListAsync(cancellationToken);
+        var detalleIds = devueltos.Select(d => d.DetalleVentaId).Distinct().ToList();
+        var vendidos = await Vigentes(context.DetallesVenta).Where(d => detalleIds.Contains(d.Id) && d.VentaId == ventaId).ToDictionaryAsync(d => d.Id, cancellationToken);
+        var productos = await ProductosPorLoteAsync(vendidos.Values.Select(d => d.LoteId), cancellationToken);
+
+        // Same unit price and quantity SOFIA used to compute the credited amount, with the affectation of the sold line
+        var lineas = new List<SunatLine>();
+        foreach (var devuelto in devueltos)
+        {
+            if (!vendidos.TryGetValue(devuelto.DetalleVentaId, out var vendido) || !productos.TryGetValue(vendido.LoteId, out var producto))
+            {
+                return ([], Error.Validation("Sunat.Producto.NoEncontrado", "A returned line does not exist."));
+            }
+
+            lineas.Add(new SunatLine(Codigo(producto), Descripcion(producto.NombreComercial), UnidadProducto, devuelto.CantidadDevuelta, vendido.PrecioFijadoUnidad, SunatTaxTypes.From(vendido.AfectacionIgv)));
+        }
+
+        return (lineas, ValidarLineas(lineas, esperado));
     }
 
     private static LineaProducto LineaDeVenta(DetalleVenta detalle, Medicamento producto, IReadOnlyDictionary<Guid, PresentacionVenta> presentaciones)

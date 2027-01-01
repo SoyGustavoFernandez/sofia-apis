@@ -172,7 +172,9 @@ public sealed class SunatEnvioProcessor(
     // AnularVenta only marks the comprobante, the accepted ones must also be voided in SUNAT
     private async Task EncolarBajasAsync(Guid empresaId, CancellationToken cancellationToken)
     {
-        var anulados = Comprobantes(empresaId).Where(c => c.EstadoAceptacion == EstadoComprobanteSunat.Anulado).Select(c => c.Id);
+        // One already cancelled with a credit note stays accepted in SUNAT
+        var notas = Comprobantes(empresaId).Where(n => n.AnulaComprobanteId != null).Select(n => n.AnulaComprobanteId!.Value);
+        var anulados = Comprobantes(empresaId).Where(c => c.EstadoAceptacion == EstadoComprobanteSunat.Anulado && !notas.Contains(c.Id)).Select(c => c.Id);
         var aceptados = await Envios(empresaId).AsNoTracking()
             .Where(e => (e.Estado == EstadoEnvioSunat.Aceptado || e.Estado == EstadoEnvioSunat.Observado) && anulados.Contains(e.ComprobanteId))
             .Select(e => e.Id)
@@ -271,7 +273,7 @@ public sealed class SunatEnvioProcessor(
             return !EsCredencialRechazada(respuesta.Status);
         }
 
-        // Void.Document.DeadlineExceeded ends here: a credit note with reason 01 is needed
+        // Void.Document.DeadlineExceeded ends here: a person issues the credit note with reason 01 (EmitirNotaAnulacionSunat)
         _ = envio.Registrar(EstadoEnvioSunat.Fallido, null, respuesta.Result.Error.Code);
         logger.LogError("The void of comprobante {ComprobanteId} failed with {Status} {Code}", comprobante.Id, respuesta.Status, respuesta.Result.Error.Code);
         return true;
@@ -283,7 +285,8 @@ public sealed class SunatEnvioProcessor(
         var origenId = await context.Devoluciones.IgnoreQueryFilters([QueryFilters.Tenant]).AsNoTracking()
             .Where(d => d.TenantId == empresaId && d.ComprobanteNcId == notaId)
             .Select(d => (Guid?)d.ComprobanteOrigenId)
-            .FirstOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? await Comprobantes(empresaId).AsNoTracking().Where(c => c.Id == notaId).Select(c => c.AnulaComprobanteId).FirstOrDefaultAsync(cancellationToken);
         if (origenId is null)
         {
             return false;

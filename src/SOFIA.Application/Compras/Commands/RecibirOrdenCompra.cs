@@ -5,6 +5,7 @@ using SOFIA.Application.Common.Behaviors;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Compras.Common;
+using SOFIA.Application.CuentasPorPagar;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
 using SOFIA.Domain.Enums;
@@ -117,6 +118,12 @@ public class RecibirOrdenCompraHandler(IApplicationDbContext context, ISucursalA
         }
 
         _ = context.RecepcionesCompra.Add(recepcion.Value);
+        var deuda = await RegistrarDeudaAsync(orden, recepcion.Value, cancellationToken);
+        if (deuda.IsFailure)
+        {
+            return Result.Failure<Guid>(deuda.Error);
+        }
+
         _ = await context.SaveChangesAsync(cancellationToken);
 
         if (orden.Estado == EstadoOrdenCompra.Recibida)
@@ -125,6 +132,25 @@ public class RecibirOrdenCompraHandler(IApplicationDbContext context, ISucursalA
         }
 
         return Result.Success(recepcion.Value.Id, 201);
+    }
+
+    private async Task<Result> RegistrarDeudaAsync(OrdenCompra orden, RecepcionCompra recepcion, CancellationToken cancellationToken)
+    {
+        var monto = Math.Round(recepcion.Detalles.Sum(d => d.CantidadBase * d.CostoUnitarioBase), 2, MidpointRounding.AwayFromZero);
+        if (monto <= 0)
+        {
+            return Result.Success();
+        }
+
+        var dias = await context.Proveedores.Where(p => p.Id == orden.ProveedorId).Select(p => p.DiasCredito).FirstOrDefaultAsync(cancellationToken);
+        var cuenta = CuentaPorPagar.Create(orden.ProveedorId, orden.SucursalId, orden.Id, recepcion.Id, recepcion.Documento, monto, FechaLocal.Hoy(), dias);
+        if (cuenta.IsFailure)
+        {
+            return Result.Failure(cuenta.Error);
+        }
+
+        _ = context.CuentasPorPagar.Add(cuenta.Value!);
+        return Result.Success();
     }
 
     // Same rules as the manual stock entry: one lot per product and number, never expired or retained

@@ -26,7 +26,8 @@ public class GetProveedorByIdQueryHandler(IApplicationDbContext context) : IRequ
             entity.TerminosFinancieros,
             entity.CalificacionEsg,
             entity.TasaCumplimiento,
-            await context.OrdenesCompra.AnyAsync(o => o.ProveedorId == entity.Id && OrdenCompra.EstadosCalificables.Contains(o.Estado), cancellationToken));
+            await context.OrdenesCompra.AnyAsync(o => o.ProveedorId == entity.Id && OrdenCompra.EstadosCalificables.Contains(o.Estado), cancellationToken),
+            entity.DiasCredito);
 
         return Result.Success(dto);
     }

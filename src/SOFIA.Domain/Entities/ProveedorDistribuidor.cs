@@ -13,6 +13,21 @@ public sealed class ProveedorDistribuidor : BaseEntity
     public decimal? CalificacionEsg { get; private set; }
     public decimal TasaCumplimiento { get; private set; }
 
+    // Days from a reception until its debt is due; 0 means cash on delivery
+    public int DiasCredito { get; private set; }
+    public const int DiasCreditoMaximo = 365;
+
+    public Result EstablecerDiasCredito(int dias)
+    {
+        if (dias is < 0 or > DiasCreditoMaximo)
+        {
+            return Result.Failure(Error.Validation("ProveedorDistribuidor.DiasCredito", "Credit days must be between 0 and 365."));
+        }
+
+        DiasCredito = dias;
+        return Result.Success();
+    }
+
     public static Result<ProveedorDistribuidor> Create(
         string razonSocial,
         string taxId,

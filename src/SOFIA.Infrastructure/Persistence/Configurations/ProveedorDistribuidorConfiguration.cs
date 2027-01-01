@@ -39,6 +39,9 @@ public class ProveedorDistribuidorConfiguration : IEntityTypeConfiguration<Prove
             .HasPrecision(5, 2)
             .IsRequired();
 
+        _ = builder.Property(x => x.DiasCredito)
+            .HasColumnName("Dias_Credito");
+
         // Audit properties mapping
         _ = builder.Property(x => x.CreatedAt).HasColumnName("CreatedAt");
         _ = builder.Property(x => x.CreatedBy).HasColumnName("CreatedBy");

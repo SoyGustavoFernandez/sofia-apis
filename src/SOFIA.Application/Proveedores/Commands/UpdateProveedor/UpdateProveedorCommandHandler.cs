@@ -30,6 +30,15 @@ public class UpdateProveedorCommandHandler(IApplicationDbContext context) : IReq
             return result;
         }
 
+        if (request.DiasCredito is { } dias)
+        {
+            var credito = entity.EstablecerDiasCredito(dias);
+            if (credito.IsFailure)
+            {
+                return credito;
+            }
+        }
+
         _ = await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

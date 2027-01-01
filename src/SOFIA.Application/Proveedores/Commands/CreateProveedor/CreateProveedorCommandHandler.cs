@@ -16,6 +16,12 @@ public class CreateProveedorCommandHandler(IApplicationDbContext dbContext) : IR
         }
 
         var entity = createResult.Value!;
+        var credito = entity.EstablecerDiasCredito(request.DiasCredito);
+        if (credito.IsFailure)
+        {
+            return Result.Failure<Guid>(credito.Error);
+        }
+
         var duplicado = await ProveedorDuplicateChecker.FindAsync(dbContext, null, request.RazonSocial, request.TaxId, cancellationToken);
         if (duplicado is not null)
         {

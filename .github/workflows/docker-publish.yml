@@ -1,8 +1,9 @@
 name: Publish Docker Images
 
+# A push to qa deploys to QA and a push to main deploys to production
 on:
   push:
-    branches: [main]
+    branches: [main, qa]
   workflow_dispatch:
 
 permissions:
@@ -11,6 +12,8 @@ permissions:
 jobs:
   security:
     name: Security Scan
+    # Only these two branches have an environment, also when the run is started by hand
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa'
     uses: ./.github/workflows/security.yml
     permissions:
       contents: read
@@ -55,23 +58,30 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: true
           tags: |
-            ghcr.io/soygustavofernandez/${{ matrix.image }}:uat
+            ghcr.io/soygustavofernandez/${{ matrix.image }}:${{ github.ref_name == 'main' && 'production' || 'qa' }}
             ghcr.io/soygustavofernandez/${{ matrix.image }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   deploy:
-    name: Deploy to UAT
+    name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'QA' }}
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'qa' }}
+      url: ${{ github.ref_name == 'main' && 'https://sofia.kompila.pe' || 'https://sofiaqa.kompila.pe' }}
     needs: [publish, security]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     concurrency:
-      group: deploy-uat
+      group: deploy-${{ github.ref_name }}
       cancel-in-progress: false
     env:
-      RESOURCE_GROUP: rg-sofia-uat
+      # QA keeps the resources created as UAT
+      RESOURCE_GROUP: ${{ github.ref_name == 'main' && 'rg-sofia-prod' || 'rg-sofia-uat' }}
+      SQL_SERVER: ${{ github.ref_name == 'main' && 'sql-sofia-prod-gfs' || 'sql-sofia-uat-gfs' }}
+      API_APP: ${{ github.ref_name == 'main' && 'ca-sofia-api-prod' || 'ca-sofia-api' }}
+      PRESIDIO_APP: ${{ github.ref_name == 'main' && 'ca-sofia-presidio-prod' || 'ca-sofia-presidio' }}
     steps:
       - name: Log in to Azure
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
@@ -95,20 +105,26 @@ jobs:
       - name: Allow this runner through the SQL firewall
         run: |
           runner_ip=$(curl --silent --show-error --fail https://api.ipify.org)
-          az sql server firewall-rule create --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" --start-ip-address "$runner_ip" --end-ip-address "$runner_ip" --output none
+          az sql server firewall-rule create --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER" --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" --start-ip-address "$runner_ip" --end-ip-address "$runner_ip" --output none
 
       # Migrations run before the new API starts, so every script must stay compatible with the API version still running
       - name: Apply database migrations
         shell: bash
         env:
-          UAT_SQL_CONNECTION: ${{ secrets.UAT_SQL_CONNECTION }}
+          SQL_CONNECTION: ${{ github.ref_name == 'qa' && secrets.UAT_SQL_CONNECTION || '' }}
         run: |
+          # Production keeps its migrations login only as a secret of its own app, never mounted in the container
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            SQL_CONNECTION=$(az containerapp secret list --resource-group "$RESOURCE_GROUP" --name "$API_APP" --show-values --query "[?name=='conn-dbup'].value" --output tsv)
+          fi
+          if [ -z "$SQL_CONNECTION" ]; then echo "::error::The migrations connection of this environment is missing"; exit 1; fi
+
           # The repository is public: mask the password and drop any line that could echo the connection string
-          password=$(sed -n 's/.*[Pp]assword=\([^;]*\).*/\1/p' <<< "$UAT_SQL_CONNECTION")
+          password=$(sed -n 's/.*[Pp]assword=\([^;]*\).*/\1/p' <<< "$SQL_CONNECTION")
           if [ -n "$password" ]; then echo "::add-mask::$password"; fi
 
           # Later keywords win, so this gives the free tier time to resume from its pause
-          connection="${UAT_SQL_CONNECTION%;};Connect Timeout=120"
+          connection="${SQL_CONNECTION%;};Connect Timeout=120"
 
           # A new firewall rule can take a few minutes to apply, so the attempts spread over about five minutes
           for attempt in 1 2 3 4 5 6; do
@@ -123,15 +139,15 @@ jobs:
 
       - name: Remove the temporary SQL firewall rule
         if: always()
-        run: az sql server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server sql-sofia-uat-gfs --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" || echo "::warning::The temporary SQL firewall rule could not be removed, delete it by hand"
+        run: az sql server firewall-rule delete --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER" --name "github-run-${{ github.run_id }}-${{ github.run_attempt }}" || echo "::warning::The temporary SQL firewall rule could not be removed, delete it by hand"
 
       - name: Deploy sofia-api
-        run: az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --image "ghcr.io/soygustavofernandez/sofia-api:${{ github.sha }}" --output none
+        run: az containerapp update --resource-group "$RESOURCE_GROUP" --name "$API_APP" --image "ghcr.io/soygustavofernandez/sofia-api:${{ github.sha }}" --output none
 
       - name: Deploy sofia-presidio
-        run: az containerapp update --resource-group "$RESOURCE_GROUP" --name ca-sofia-presidio --image "ghcr.io/soygustavofernandez/sofia-presidio:${{ github.sha }}" --output none
+        run: az containerapp update --resource-group "$RESOURCE_GROUP" --name "$PRESIDIO_APP" --image "ghcr.io/soygustavofernandez/sofia-presidio:${{ github.sha }}" --output none
 
       - name: Check health
         run: |
-          fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name ca-sofia-api --query properties.configuration.ingress.fqdn --output tsv)
+          fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$API_APP" --query properties.configuration.ingress.fqdn --output tsv)
           curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "https://$fqdn/health"

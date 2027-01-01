@@ -4,7 +4,7 @@ on:
   # Pushes to main run it through docker-publish.yml so each push shows a single run
   workflow_call:
   pull_request:
-    branches: [master, main]
+    branches: [master, main, qa]
   schedule:
     # Runs every Monday at 08:00 UTC to catch newly published CVEs
     - cron: '0 8 * * 1'

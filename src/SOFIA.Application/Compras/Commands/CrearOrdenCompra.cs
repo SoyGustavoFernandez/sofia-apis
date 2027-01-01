@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Behaviors;
 using SOFIA.Application.Common.Extensions;
 using SOFIA.Application.Common.Interfaces;
-using SOFIA.Application.Common.Models;
 using SOFIA.Application.Compras.Common;
 using SOFIA.Domain.Common;
 using SOFIA.Domain.Entities;
@@ -84,13 +83,8 @@ public class CrearOrdenCompraHandler(IApplicationDbContext context, ISucursalAcc
             return Result.Failure<Guid>(lineas.Error, lineas.StatusCode);
         }
 
-        // Serialises numbering per company until the transaction ends
-        await context.BloquearEmpresaAsync(empresa.Value, cancellationToken);
-        var ultimo = await context.OrdenesCompra
-            .IgnoreQueryFilters([QueryFilters.SoftDelete])
-            .MaxAsync(o => (int?)o.Numero, cancellationToken) ?? 0;
-
-        var orden = OrdenCompra.Create(ultimo + 1, request.SucursalId, request.ProveedorId, empleado.Value,
+        var numero = await OrdenCompraNumeracion.SiguienteAsync(context, empresa.Value, cancellationToken);
+        var orden = OrdenCompra.Create(numero, request.SucursalId, request.ProveedorId, empleado.Value,
             request.FechaEntregaEsperada, request.Notas, lineas.Value!);
         if (orden.IsFailure)
         {

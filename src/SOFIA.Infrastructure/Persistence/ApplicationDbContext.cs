@@ -42,6 +42,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<OrdenCompra> OrdenesCompra => Set<OrdenCompra>();
     public DbSet<OrdenCompraDetalle> OrdenesCompraDetalle => Set<OrdenCompraDetalle>();
     public DbSet<RecepcionCompra> RecepcionesCompra => Set<RecepcionCompra>();
+    public DbSet<StockMinimo> StocksMinimos => Set<StockMinimo>();
     public DbSet<HistorialPrecioProveedor> HistorialPreciosProveedor => Set<HistorialPrecioProveedor>();
     public DbSet<PacienteCliente> Pacientes => Set<PacienteCliente>();
     public DbSet<ProfesionalSalud> ProfesionalesSalud => Set<ProfesionalSalud>();

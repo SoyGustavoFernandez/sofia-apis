@@ -32,6 +32,30 @@ public class ComprasController(ISender sender) : ControllerBase
         return result.ToActionResult();
     }
 
+    [HttpGet("por-reponer")]
+    [HasPermission("Compras", "Leer")]
+    public async Task<IActionResult> GetPorReponer([FromQuery] Guid sucursalId)
+    {
+        var result = await sender.Send(new GetPorReponerQuery(sucursalId));
+        return result.ToActionResult();
+    }
+
+    [HttpPost("por-reponer/generar")]
+    [HasPermission("Compras", "Crear")]
+    public async Task<IActionResult> GenerarPedidos([FromBody] GenerarPedidosCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.ToActionResult();
+    }
+
+    [HttpPut("stock-minimo")]
+    [HasPermission("Inventarios", "Actualizar")]
+    public async Task<IActionResult> GuardarStockMinimo([FromBody] GuardarStockMinimoCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.ToActionResult();
+    }
+
     [HttpGet("{id:guid}/pdf")]
     [HasPermission("Compras", "Leer")]
     public async Task<IActionResult> GetPdf(Guid id)

@@ -88,6 +88,69 @@ public class AvisosVencimientoIntegrationTests(SofiaWebAppFactory factory) : Bas
         _ = resumen.TextBody.Should().Contain(correo);
     }
 
+    // The entity only accepts future dates, so the past ones are written straight to the database
+    private async Task VencerAsync(Guid id, DateOnly dia)
+    {
+        var vencimiento = new DateTimeOffset(dia.ToDateTime(new TimeOnly(0, 0)), TimeSpan.FromHours(-5));
+        _ = await DbContext.Empresas.IgnoreQueryFilters().Where(e => e.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.FechaVencimiento, vencimiento));
+    }
+
+    [Theory]
+    [InlineData(EstadoEmpresa.Activo)]
+    [InlineData(EstadoEmpresa.Cancelado)]
+    public async Task Vencida_ShouldMailTheCompanyAdminOnceWithTheDateItsDataIsKeptUntil(EstadoEmpresa estado)
+    {
+        var (id, correo) = await EmpresaQueVenceEnAsync(3);
+        var ayer = AvisoEnviado.DiaEnPeru(DateTimeOffset.UtcNow).AddDays(-1);
+        await VencerAsync(id, ayer);
+        _ = await DbContext.Empresas.IgnoreQueryFilters().Where(e => e.Id == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Estado, estado));
+
+        _ = await EjecutarAsync();
+        _ = await EjecutarAsync();
+
+        var mensaje = _correos.Messages.Where(m => m.To == correo).Should().ContainSingle().Subject;
+        _ = mensaje.Subject.Should().Contain("venció");
+        _ = mensaje.TextBody.Should().Contain(ayer.AddMonths(6).ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Eliminacion_ShouldWarnThirtyAndThenSevenDaysBefore()
+    {
+        var (id, correo) = await EmpresaQueVenceEnAsync(3);
+        var hoy = AvisoEnviado.DiaEnPeru(DateTimeOffset.UtcNow);
+        await VencerAsync(id, hoy.AddMonths(-7));
+
+        // Overdue, yet the first notice still gives the full 30 days
+        _ = await EjecutarAsync();
+        _ = await EjecutarAsync();
+        var primero = _correos.Messages.Where(m => m.To == correo).Should().ContainSingle().Subject;
+        _ = primero.Subject.Should().Contain("30 días");
+
+        // Twenty-three days later the last one is due
+        _ = await DbContext.AvisosEnviados.IgnoreQueryFilters().Where(a => a.EmpresaId == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, a => a.CreatedAt.AddDays(-23)));
+        _ = await EjecutarAsync();
+        _ = await EjecutarAsync();
+
+        _ = _correos.Messages.Where(m => m.To == correo).Should().HaveCount(2);
+        _ = _correos.Messages.Last(m => m.To == correo).Subject.Should().Contain("7 días");
+    }
+
+    [Fact]
+    public async Task Eliminacion_ShouldStartOverWhenTheCompanyRenewsAndExpiresAgain()
+    {
+        var (id, correo) = await EmpresaQueVenceEnAsync(3);
+        var hoy = AvisoEnviado.DiaEnPeru(DateTimeOffset.UtcNow);
+        await VencerAsync(id, hoy.AddMonths(-7));
+        _ = await EjecutarAsync();
+
+        await VencerAsync(id, hoy.AddDays(-1));
+        _ = await EjecutarAsync();
+
+        _ = _correos.Messages.Last(m => m.To == correo).Subject.Should().Contain("venció");
+    }
+
     [Theory]
     [InlineData(null, "clave-de-prueba-con-longitud-minima", HttpStatusCode.Unauthorized)]
     [InlineData("otra-clave", "clave-de-prueba-con-longitud-minima", HttpStatusCode.Unauthorized)]

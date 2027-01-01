@@ -7,18 +7,42 @@ namespace SOFIA.Application.Plataforma.Notifications;
 
 public static class ResumenVencimientosEmail
 {
-    public static EmailMessage Build(string to, IReadOnlyList<EmpresaPorVencerResumen> empresas)
+    // Without an admin email the company gets no notice at all, so the owner has to reach it some other way
+    private const string SinCorreo = "SIN CORREO, avísale por otro medio";
+
+    public static EmailMessage Build(string to, IReadOnlyList<EmpresaPorVencerResumen> porVencer, IReadOnlyList<EmpresaPorEliminarResumen> porEliminar)
     {
-        var lineas = empresas.Select(e =>
+        List<(string Titulo, List<string> Lineas)> secciones = [];
+        List<string> asunto = [];
+        if (porVencer.Count > 0)
         {
-            var plan = e.Estado == EstadoEmpresa.TrialActivo ? "prueba" : "suscripción";
-            var fecha = AvisoEnviado.DiaEnPeru(e.Vencimiento).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-            return $"{e.Nombre} (RUC {e.Ruc}) - {plan} - vence el {fecha}, faltan {e.DiasRestantes} días - {e.Correos}";
-        }).ToList();
+            secciones.Add(($"Empresas que vencen en los próximos {AvisoEnviado.DiasPrimerAviso} días: {porVencer.Count}", [.. porVencer.Select(LineaPorVencer)]));
+            asunto.Add($"{porVencer.Count} empresas por vencer");
+        }
 
-        var titulo = $"Empresas que vencen en los próximos {AvisoEnviado.DiasPrimerAviso} días: {empresas.Count}";
-        var html = $"<p>{WebUtility.HtmlEncode(titulo)}</p><ul>{string.Concat(lineas.Select(l => $"<li>{WebUtility.HtmlEncode(l)}</li>"))}</ul>";
+        if (porEliminar.Count > 0)
+        {
+            secciones.Add(($"Empresas cuya información se podrá eliminar en los próximos {AvisoEnviado.DiasPrimerAvisoEliminacion} días: {porEliminar.Count}", [.. porEliminar.Select(LineaPorEliminar)]));
+            asunto.Add($"{porEliminar.Count} por eliminar");
+        }
 
-        return new EmailMessage(to, $"SOFIA: {empresas.Count} empresas por vencer", html, $"{titulo}\n\n{string.Join('\n', lineas)}");
+        var html = string.Concat(secciones.Select(s =>
+            $"<p>{WebUtility.HtmlEncode(s.Titulo)}</p><ul>{string.Concat(s.Lineas.Select(l => $"<li>{WebUtility.HtmlEncode(l)}</li>"))}</ul>"));
+        var texto = string.Join("\n\n", secciones.Select(s => $"{s.Titulo}\n\n{string.Join('\n', s.Lineas)}"));
+
+        return new EmailMessage(to, $"SOFIA: {string.Join(", ", asunto)}", html, texto);
     }
+
+    private static string LineaPorVencer(EmpresaPorVencerResumen e)
+    {
+        var plan = e.Estado == EstadoEmpresa.TrialActivo ? "prueba" : "suscripción";
+        return $"{e.Nombre} (RUC {e.Ruc}) - {plan} - vence el {Texto(AvisoEnviado.DiaEnPeru(e.Vencimiento))}, faltan {e.DiasRestantes} días - {Correos(e.Correos)}";
+    }
+
+    private static string LineaPorEliminar(EmpresaPorEliminarResumen e) =>
+        $"{e.Nombre} (RUC {e.Ruc}) - desde el {Texto(e.Eliminacion)}, faltan {e.DiasRestantes} días - {Correos(e.Correos)}";
+
+    private static string Correos(string correos) => string.IsNullOrWhiteSpace(correos) ? SinCorreo : correos;
+
+    private static string Texto(DateOnly fecha) => fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 }

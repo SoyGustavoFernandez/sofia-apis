@@ -22,7 +22,7 @@ public static class AvisoVencimientoEmail
         [
             $"Hola, {empresa}:",
             $"Tu {plan} de SOFIA vence {cuando}, el {fecha}.",
-            ComoPagar(pago),
+            ComoPagar(pago, "Para seguir usando el sistema"),
         ];
         if (!string.IsNullOrWhiteSpace(pago?.Instrucciones))
         {
@@ -35,14 +35,15 @@ public static class AvisoVencimientoEmail
         return new EmailMessage(to, $"Tu {plan} de SOFIA vence {cuando}", html, string.Join("\n\n", parrafos));
     }
 
-    private static string ComoPagar(PlataformaConfiguracionPago? pago)
+    // Shared with the notices sent after the expiry, which only change the reason to pay
+    internal static string ComoPagar(PlataformaConfiguracionPago? pago, string motivo)
     {
         if (pago is null)
         {
-            return "Para seguir usando el sistema, escríbenos y la renovamos.";
+            return $"{motivo}, escríbenos y la renovamos.";
         }
 
         var yape = string.IsNullOrWhiteSpace(pago.YapeNumero) ? "paga por Yape" : $"paga por Yape al {pago.YapeNumero}";
-        return $"Para seguir usando el sistema, {yape} y envía la captura por WhatsApp al {pago.WhatsappNumero}.";
+        return $"{motivo}, {yape} y envía la captura por WhatsApp al {pago.WhatsappNumero}.";
     }
 }

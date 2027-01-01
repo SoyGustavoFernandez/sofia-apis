@@ -11,6 +11,16 @@ public sealed class AvisoEnviado : BaseEntity
     public const int DiasUltimoAviso = 1;
     public const int DiasResumen = 0;
 
+    // Promised in section 7 of the terms: data is kept this long after expiry, with two notices before it can be deleted
+    public const int MesesConservacion = 6;
+    public const int DiasPrimerAvisoEliminacion = 30;
+    public const int DiasUltimoAvisoEliminacion = 7;
+
+    // Notices sent after the expiry are stored as negative milestones, so they never clash with the ones sent before it
+    public const int HitoVencida = -1;
+    public const int HitoUltimoAvisoEliminacion = -DiasUltimoAvisoEliminacion;
+    public const int HitoPrimerAvisoEliminacion = -DiasPrimerAvisoEliminacion;
+
     private AvisoEnviado() { }
 
     public Guid? EmpresaId { get; private set; }
@@ -30,6 +40,35 @@ public sealed class AvisoEnviado : BaseEntity
         <= DiasUltimoAviso => DiasUltimoAviso,
         _ => DiasPrimerAviso
     };
+
+    // The first day the data may be deleted; a late notice pushes it back, so nobody gets less warning than promised
+    public static DateOnly FechaEliminacion(DateTimeOffset vencimiento, DateOnly? primerAviso = null, DateOnly? ultimoAviso = null)
+    {
+        var fecha = DiaEnPeru(vencimiento).AddMonths(MesesConservacion);
+        if (primerAviso?.AddDays(DiasPrimerAvisoEliminacion) is { } trasPrimero && trasPrimero > fecha)
+        {
+            fecha = trasPrimero;
+        }
+
+        return ultimoAviso?.AddDays(DiasUltimoAvisoEliminacion) is { } trasUltimo && trasUltimo > fecha ? trasUltimo : fecha;
+    }
+
+    // The notice an expired company is due today, given the ones it already got; at most one per run
+    public static int? HitoTrasVencer(DateTimeOffset vencimiento, DateOnly hoy, bool vencidaAvisada, DateOnly? primerAviso, DateOnly? ultimoAviso)
+    {
+        if (primerAviso is null)
+        {
+            if (hoy >= FechaEliminacion(vencimiento).AddDays(-DiasPrimerAvisoEliminacion))
+            {
+                return HitoPrimerAvisoEliminacion;
+            }
+
+            return vencidaAvisada ? null : HitoVencida;
+        }
+
+        var tocaElUltimo = ultimoAviso is null && hoy >= FechaEliminacion(vencimiento, primerAviso).AddDays(-DiasUltimoAvisoEliminacion);
+        return tocaElUltimo ? HitoUltimoAvisoEliminacion : null;
+    }
 
     public static AvisoEnviado DeEmpresa(Guid empresaId, DateTimeOffset vencimiento, int hito) =>
         new() { EmpresaId = empresaId, TenantId = empresaId, Fecha = DiaEnPeru(vencimiento), Dias = hito };

@@ -17,13 +17,32 @@ jobs:
     name: Send expiry notices
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: production
+    permissions:
+      id-token: write
+    env:
+      RESOURCE_GROUP: rg-sofia-prod
+      API_APP: ca-sofia-api-prod
     steps:
+      - name: Log in to Azure
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: 6121ecf9-eead-4672-9ff5-31ed11342b61
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Container Apps extension
+        run: az extension add --name containerapp --yes --only-show-errors
+
       # The app and its database sleep when idle, so the call is retried while they wake up
       - name: Ask the API to send the notices
-        env:
-          TASKS_KEY: ${{ secrets.TASKS_KEY }}
-          API_URL: https://ca-sofia-api.greendesert-379eeaa0.brazilsouth.azurecontainerapps.io
         run: |
+          # The key lives only in the app, so no repository secret is needed
+          secret=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$API_APP" --query "properties.template.containers[0].env[?name=='Notifications__TasksKey'].secretRef | [0]" --output tsv)
+          TASKS_KEY=$(az containerapp secret show --resource-group "$RESOURCE_GROUP" --name "$API_APP" --secret-name "$secret" --query value --output tsv)
+          if [ -z "$TASKS_KEY" ]; then echo "::error::The tasks key of the API is missing"; exit 1; fi
+          echo "::add-mask::$TASKS_KEY"
+          API_URL="https://$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$API_APP" --query properties.configuration.ingress.fqdn --output tsv)"
           result=$(curl --silent --show-error --fail --max-time 180 --retry 5 --retry-delay 30 --retry-all-errors \
             --request POST --header "X-Tareas-Key: $TASKS_KEY" "$API_URL/api/v1/tareas/avisos-vencimiento")
           echo "$result"

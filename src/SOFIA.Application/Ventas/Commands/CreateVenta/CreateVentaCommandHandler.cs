@@ -77,6 +77,8 @@ public class CreateVentaCommandHandler(
             return Result.Failure<VentaCreadaDto>(atendida.Error);
         }
 
+        await LoteAnterior.RegistrarAsync(context, currentUser, sucursalId, ventaResult.Value, detallesResult.Value!.Detalles, cancellationToken);
+
         _ = context.Ventas.Add(ventaResult.Value);
 
         ComprobanteEmitidoDto? dtoComprobante = null;

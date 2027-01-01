@@ -4,6 +4,7 @@ namespace SOFIA.Application.Common.Models;
 public static class AuditEventos
 {
     public const string VentaAnular = "VENTA_ANULAR";
+    public const string VentaLoteOmitido = "VENTA_LOTE_OMITIDO";
     public const string DevolucionProcesar = "DEVOLUCION_PROCESAR";
     public const string StockAjustar = "STOCK_AJUSTAR";
     public const string CajaAperturar = "CAJA_APERTURAR";

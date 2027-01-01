@@ -38,6 +38,7 @@ public interface IApplicationDbContext
     DbSet<StockMinimo> StocksMinimos { get; }
     DbSet<CuentaPorPagar> CuentasPorPagar { get; }
     DbSet<PagoProveedor> PagosProveedor { get; }
+    DbSet<DevolucionProveedor> DevolucionesProveedor { get; }
     DbSet<HistorialPrecioProveedor> HistorialPreciosProveedor { get; }
     DbSet<PacienteCliente> Pacientes { get; }
     DbSet<ProfesionalSalud> ProfesionalesSalud { get; }

@@ -149,6 +149,15 @@ public class RecibirOrdenCompraHandler(IApplicationDbContext context, ISucursalA
             return Result.Failure(cuenta.Error);
         }
 
+        var creditos = await context.DevolucionesProveedor.AsTracking()
+            .Where(d => d.ProveedorId == orden.ProveedorId && d.SaldoFavor > 0)
+            .OrderBy(d => d.Fecha)
+            .ToListAsync(cancellationToken);
+        foreach (var credito in creditos)
+        {
+            credito.ConsumirSaldo(cuenta.Value!.Acreditar(credito.SaldoFavor));
+        }
+
         _ = context.CuentasPorPagar.Add(cuenta.Value!);
         return Result.Success();
     }

@@ -43,7 +43,7 @@ public sealed class OrdenCompraPdfGenerator : IOrdenCompraPdfGenerator
 
         pagina.Footer().BorderTop(0.5f).BorderColor(Borde).PaddingTop(6).Row(fila =>
         {
-            _ = fila.RelativeItem().Text("Por favor confirme la recepción de este pedido.").FontSize(8).FontColor(Gris);
+            _ = fila.RelativeItem().Text(orden.EsDevolucion ? "Por favor confirme la recepción de esta devolución." : "Por favor confirme la recepción de este pedido.").FontSize(8).FontColor(Gris);
             fila.ConstantItem(80).AlignRight().Text(t =>
             {
                 t.DefaultTextStyle(x => x.FontSize(8).FontColor(Gris));
@@ -68,7 +68,7 @@ public sealed class OrdenCompraPdfGenerator : IOrdenCompraPdfGenerator
             });
             fila.ConstantItem(190).Column(columna =>
             {
-                _ = columna.Item().AlignRight().Text("ORDEN DE COMPRA").FontSize(9).Bold().FontColor(Gris);
+                _ = columna.Item().AlignRight().Text(orden.EsDevolucion ? "DEVOLUCIÓN A PROVEEDOR" : "ORDEN DE COMPRA").FontSize(9).Bold().FontColor(Gris);
                 _ = columna.Item().AlignRight().Text(orden.Numero).FontSize(20).Bold();
                 _ = columna.Item().AlignRight().Text($"Fecha: {orden.Fecha.ToOffset(HoraPeru).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}");
             });
@@ -85,7 +85,7 @@ public sealed class OrdenCompraPdfGenerator : IOrdenCompraPdfGenerator
         });
         fila.RelativeItem().Border(0.5f).BorderColor(Borde).Padding(10).Column(columna =>
         {
-            _ = columna.Item().Text("ENTREGAR EN").FontSize(8).Bold().FontColor(Azul);
+            _ = columna.Item().Text(orden.EsDevolucion ? "DEVUELVE" : "ENTREGAR EN").FontSize(8).Bold().FontColor(Azul);
             _ = columna.Item().PaddingTop(3).Text(orden.Sucursal).Bold();
             _ = columna.Item().Text(orden.Direccion).FontColor(Gris);
             if (orden.FechaEntregaEsperada is { } entrega)
@@ -115,7 +115,7 @@ public sealed class OrdenCompraPdfGenerator : IOrdenCompraPdfGenerator
 
             _ = cabecera.Cell().Element(Titulo).Text("#");
             _ = cabecera.Cell().Element(Titulo).Text("Producto");
-            _ = cabecera.Cell().Element(Titulo).Text("Unidad");
+            _ = cabecera.Cell().Element(Titulo).Text(orden.EsDevolucion ? "Lote" : "Unidad");
             _ = cabecera.Cell().Element(Titulo).AlignRight().Text("Cantidad");
         });
 
@@ -130,7 +130,7 @@ public sealed class OrdenCompraPdfGenerator : IOrdenCompraPdfGenerator
 
             _ = tabla.Cell().Element(Celda).Text((i + 1).ToString(CultureInfo.InvariantCulture));
             _ = tabla.Cell().Element(Celda).Text(linea.Producto);
-            _ = tabla.Cell().Element(Celda).Text(linea.Unidad);
+            _ = tabla.Cell().Element(Celda).Text(orden.EsDevolucion ? linea.Unidad.Replace("Lote ", string.Empty, StringComparison.Ordinal) : linea.Unidad);
             _ = tabla.Cell().Element(Celda).AlignRight().Text(linea.Cantidad.ToString("0.####", CultureInfo.InvariantCulture)).Bold();
         }
     });

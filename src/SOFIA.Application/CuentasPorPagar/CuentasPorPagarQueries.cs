@@ -18,7 +18,7 @@ public record CuentaPorPagarDetalleDto(CuentaPorPagarDto Cuenta, List<PagoDto> P
 
 public record SaldoProveedorDto(Guid ProveedorId, string ProveedorNombre, decimal Saldo, decimal Vencido);
 
-public record ResumenPorPagarDto(decimal Saldo, decimal Vencido, List<SaldoProveedorDto> Proveedores);
+public record ResumenPorPagarDto(decimal Saldo, decimal Vencido, List<SaldoProveedorDto> Proveedores, decimal SaldoFavor = 0);
 
 // Filtro: pendientes, vencidas, por-vencer (next 7 days) or pagadas
 public record GetCuentasPorPagarQuery : IRequest<Result<PaginatedList<CuentaPorPagarDto>>>
@@ -146,6 +146,7 @@ public class GetResumenPorPagarHandler(IApplicationDbContext context, ISucursalA
             saldos.Sum(s => s.Saldo),
             saldos.Sum(s => s.Vencido),
             [.. saldos.OrderByDescending(s => s.Saldo)
-                .Select(s => new SaldoProveedorDto(s.ProveedorId, nombres.GetValueOrDefault(s.ProveedorId, string.Empty), s.Saldo, s.Vencido))]));
+                .Select(s => new SaldoProveedorDto(s.ProveedorId, nombres.GetValueOrDefault(s.ProveedorId, string.Empty), s.Saldo, s.Vencido))],
+            await context.DevolucionesProveedor.SumAsync(d => d.SaldoFavor, cancellationToken)));
     }
 }

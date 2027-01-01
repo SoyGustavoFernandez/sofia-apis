@@ -56,6 +56,32 @@ public class ComprasController(ISender sender) : ControllerBase
         return result.ToActionResult();
     }
 
+    [HttpGet("{id:guid}/devoluciones")]
+    [HasPermission("Compras", "Leer")]
+    public async Task<IActionResult> GetDevoluciones(Guid id)
+    {
+        var result = await sender.Send(new GetDevolucionesDeOrdenQuery(id));
+        return result.ToActionResult();
+    }
+
+    [HttpPost("{id:guid}/devoluciones")]
+    [HasPermission("Compras", "Devolver")]
+    public async Task<IActionResult> Devolver(Guid id, [FromBody] DevolverAProveedorCommand command)
+    {
+        var result = await sender.Send(command with { OrdenId = id });
+        return result.ToActionResult();
+    }
+
+    [HttpGet("devoluciones/{devolucionId:guid}/pdf")]
+    [HasPermission("Compras", "Leer")]
+    public async Task<IActionResult> GetDevolucionPdf(Guid devolucionId)
+    {
+        var result = await sender.Send(new GetDevolucionProveedorPdfQuery(devolucionId));
+        return result.IsSuccess
+            ? File(result.Value!.Contenido, "application/pdf", result.Value.Nombre)
+            : result.ToProblemResult();
+    }
+
     [HttpGet("{id:guid}/pdf")]
     [HasPermission("Compras", "Leer")]
     public async Task<IActionResult> GetPdf(Guid id)

@@ -6,7 +6,8 @@ public record OrdenCompraPdfLinea(string Producto, string Unidad, decimal Cantid
 public record OrdenCompraPdf(
     string Numero, DateTimeOffset Fecha, DateOnly? FechaEntregaEsperada,
     string Empresa, string? Ruc, string Sucursal, string Direccion,
-    string Proveedor, string ProveedorRuc, string? Notas, IReadOnlyList<OrdenCompraPdfLinea> Lineas);
+    string Proveedor, string ProveedorRuc, string? Notas, IReadOnlyList<OrdenCompraPdfLinea> Lineas,
+    bool EsDevolucion = false);
 
 public interface IOrdenCompraPdfGenerator
 {

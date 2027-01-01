@@ -21,6 +21,9 @@ public sealed class DigemidInventarioCuarentena : BaseEntity
     public LoteInventario? Lote { get; }
     public Empleado? EmpleadoRegistra { get; }
 
+    // The retained units went back to the supplier
+    public void MarcarDevuelto() => EstadoResolucion = EstadoResolucionCuarentena.Devuelto;
+
     public static Result<DigemidInventarioCuarentena> Create(
         Guid sucursalId,
         Guid loteId,

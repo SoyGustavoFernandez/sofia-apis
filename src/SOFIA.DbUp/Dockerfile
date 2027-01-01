@@ -8,7 +8,7 @@ COPY . .
 WORKDIR "/src/src/SOFIA.DbUp"
 RUN dotnet publish "SOFIA.DbUp.csproj" -c Release -o /app/publish
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0@sha256:21d7f7b3d42da24365f872cf2f1ecf2eb7fa06dbe64f4734f8caccf227d9be5a AS final
+FROM mcr.microsoft.com/dotnet/runtime:10.0@sha256:5248d1fe87c7a74753b99db96a1509850cd22329285e614a2b58a21956ab785d AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 USER $APP_UID

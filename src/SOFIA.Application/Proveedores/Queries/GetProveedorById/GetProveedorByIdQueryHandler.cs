@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Entities;
 
 namespace SOFIA.Application.Proveedores.Queries.GetProveedorById;
 
@@ -24,7 +25,8 @@ public class GetProveedorByIdQueryHandler(IApplicationDbContext context) : IRequ
             entity.TaxId,
             entity.TerminosFinancieros,
             entity.CalificacionEsg,
-            entity.TasaCumplimiento);
+            entity.TasaCumplimiento,
+            await context.OrdenesCompra.AnyAsync(o => o.ProveedorId == entity.Id && OrdenCompra.EstadosCalificables.Contains(o.Estado), cancellationToken));
 
         return Result.Success(dto);
     }

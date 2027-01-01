@@ -32,6 +32,9 @@ public interface IApplicationDbContext
     DbSet<LineaSolicitudTransferencia> LineasSolicitudTransferencia { get; }
     DbSet<DetalleTransferencia> DetallesTransferencia { get; }
     DbSet<ProveedorDistribuidor> Proveedores { get; }
+    DbSet<OrdenCompra> OrdenesCompra { get; }
+    DbSet<OrdenCompraDetalle> OrdenesCompraDetalle { get; }
+    DbSet<RecepcionCompra> RecepcionesCompra { get; }
     DbSet<HistorialPrecioProveedor> HistorialPreciosProveedor { get; }
     DbSet<PacienteCliente> Pacientes { get; }
     DbSet<ProfesionalSalud> ProfesionalesSalud { get; }

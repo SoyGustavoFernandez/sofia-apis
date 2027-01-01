@@ -9,7 +9,7 @@ public class CreateProveedorCommandHandler(IApplicationDbContext dbContext) : IR
 {
     public async Task<Result<Guid>> Handle(CreateProveedorCommand request, CancellationToken cancellationToken)
     {
-        var createResult = Domain.Entities.ProveedorDistribuidor.Create(request.RazonSocial, request.TaxId, request.TerminosFinancieros, request.CalificacionEsg, request.TasaCumplimiento);
+        var createResult = Domain.Entities.ProveedorDistribuidor.Create(request.RazonSocial, request.TaxId, request.TerminosFinancieros, request.CalificacionEsg);
         if (createResult.IsFailure)
         {
             return Result.Failure<Guid>(createResult.Error);

@@ -42,6 +42,7 @@ public static class DependencyInjection
 
         // Excel
         _ = services.AddScoped<IExcelReaderService, ExcelReaderService>();
+        _ = services.AddSingleton<IOrdenCompraPdfGenerator, Pdf.OrdenCompraPdfGenerator>();
 
         // Sanitization
         _ = services.AddSingleton<ISanitizer, HtmlSanitizerService>();

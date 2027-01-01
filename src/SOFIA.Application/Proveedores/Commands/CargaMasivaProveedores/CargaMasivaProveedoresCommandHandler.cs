@@ -22,7 +22,7 @@ public class CargaMasivaProveedoresCommandHandler(IApplicationDbContext context)
         var saved = 0;
         foreach (var row in request.Rows)
         {
-            var result = ProveedorDistribuidor.Create(row.RazonSocial, row.TaxId, row.TerminosFinancieros, row.CalificacionEsg, row.TasaCumplimiento);
+            var result = ProveedorDistribuidor.Create(row.RazonSocial, row.TaxId, row.TerminosFinancieros, row.CalificacionEsg);
             if (!result.IsSuccess || taxIds.Contains(result.Value.TaxId) || razonesSociales.Contains(result.Value.RazonSocial))
             {
                 continue;

@@ -66,6 +66,9 @@ public sealed class ProveedorDistribuidor : BaseEntity
         });
     }
 
+    // Calculated from closed purchase orders
+    public void ActualizarCumplimiento(decimal tasa) => TasaCumplimiento = Math.Clamp(tasa, 0m, 100m);
+
     public Result Update(
         string razonSocial,
         string taxId,

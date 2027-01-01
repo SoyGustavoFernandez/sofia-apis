@@ -4,4 +4,4 @@ using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.Proveedores.Commands.CreateProveedor;
 
-public record CreateProveedorCommand(string RazonSocial, string TaxId, string? TerminosFinancieros, decimal? CalificacionEsg, decimal TasaCumplimiento = 100.00m) : ICommand<Guid>;
+public record CreateProveedorCommand(string RazonSocial, string TaxId, string? TerminosFinancieros, decimal? CalificacionEsg) : ICommand<Guid>;

@@ -22,8 +22,5 @@ public class UpdateProveedorCommandValidator : AbstractValidator<UpdateProveedor
 
         _ = RuleFor(v => v.CalificacionEsg)
             .InclusiveBetween(0m, 100m).WithMessage("ESG rating must be between 0 and 100.");
-
-        _ = RuleFor(v => v.TasaCumplimiento)
-            .InclusiveBetween(0m, 100m).WithMessage("Compliance rate must be between 0 and 100.");
     }
 }

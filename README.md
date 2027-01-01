@@ -41,6 +41,16 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
 - El RUC es único en todo el sistema.
 - Una empresa solo puede **ver y editar su propia ficha**. No hay eliminación ni carga masiva de empresas desde un tenant.
 
+### Compras
+
+- **Orden de compra** (`/api/v1/Compras`): proveedor, sucursal que recibe y productos en unidad base o presentación. Numeración correlativa por empresa (`OC-000001`).
+- Estados: `Borrador` → `Enviada` → `RecibidaParcial` → `Recibida` o `CerradaConFaltantes`. Solo el borrador se edita; se anula mientras no se haya recibido nada.
+- **PDF** para enviar al proveedor (`GET /Compras/{id}/pdf`), sin precios. Se genera con QuestPDF bajo su licencia Community (gratuita con ingresos anuales menores a 1 millón de USD).
+- **Recepción** (`POST /Compras/{id}/recepciones`): cantidad, lote, vencimiento y costo por línea. Sube el stock en la misma transacción, con las reglas del ingreso manual (sin lotes vencidos ni en cuarentena).
+- **Cumplimiento del proveedor**: unidades recibidas ÷ pedidas en las órdenes cerradas, truncado a dos decimales. Ya no se escribe a mano.
+- **Sugerencia** (`GET /Compras/sugerencias`): entre quienes tienen precio vigente, primero el de mayor cumplimiento, luego el más barato; al final los que no tienen historial.
+- Permisos: `Compras` `Leer`, `Crear`, `Actualizar` (editar y enviar), `Recibir` (recibir y cerrar) y `Anular`. Crear órdenes desde la web usa además la lectura de Proveedores, Medicamentos y Presentaciones.
+
 ### Autenticación y sesión
 
 | Regla | Detalle |

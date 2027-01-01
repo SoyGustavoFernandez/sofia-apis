@@ -27,7 +27,7 @@ public class UpdateProveedorCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldSave_WhenKeepingItsOwnKeys()
     {
-        var result = await _handler.Handle(new UpdateProveedorCommand(_proveedor.Id, "Nueva SAC", "20100000001", null, null, 90m), CancellationToken.None);
+        var result = await _handler.Handle(new UpdateProveedorCommand(_proveedor.Id, "Nueva SAC", "20100000001", null, null), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -38,7 +38,7 @@ public class UpdateProveedorCommandHandlerTests
     {
         _proveedores.Add(ProveedorDistribuidor.Create("Otra SAC", "20100000002", null, null).Value!);
 
-        var result = await _handler.Handle(new UpdateProveedorCommand(_proveedor.Id, "Nueva SAC", "20100000002", null, null, 90m), CancellationToken.None);
+        var result = await _handler.Handle(new UpdateProveedorCommand(_proveedor.Id, "Nueva SAC", "20100000002", null, null), CancellationToken.None);
 
         _ = result.Error.Code.Should().Be("Proveedor.TaxId.Duplicado");
         _ = result.StatusCode.Should().Be(409);
@@ -53,7 +53,7 @@ public class UpdateProveedorCommandHandlerTests
         eliminado.IsDeleted = true;
         _proveedores.Add(eliminado);
 
-        var result = await _handler.Handle(new UpdateProveedorCommand(_proveedor.Id, "Otra SAC", "20100000001", null, null, 90m), CancellationToken.None);
+        var result = await _handler.Handle(new UpdateProveedorCommand(_proveedor.Id, "Otra SAC", "20100000001", null, null), CancellationToken.None);
 
         _ = result.IsSuccess.Should().BeTrue();
     }

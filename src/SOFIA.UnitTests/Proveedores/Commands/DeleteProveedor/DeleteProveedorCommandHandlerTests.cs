@@ -21,11 +21,15 @@ public class DeleteProveedorCommandHandlerTests
         _ = _dbContextMock.Setup(c => c.Proveedores).Returns(_proveedoresMock.Object);
         _ = _dbContextMock.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         SetupPrecios();
+        SetupOrdenes();
         _handler = new DeleteProveedorCommandHandler(_dbContextMock.Object);
     }
 
     private void SetupPrecios(params HistorialPrecioProveedor[] precios) =>
         _dbContextMock.Setup(c => c.HistorialPreciosProveedor).Returns(precios.ToList().BuildMockDbSet().Object);
+
+    private void SetupOrdenes(params OrdenCompra[] ordenes) =>
+        _dbContextMock.Setup(c => c.OrdenesCompra).Returns(ordenes.ToList().BuildMockDbSet().Object);
 
     private HistorialPrecioProveedor NewPrecio() => HistorialPrecioProveedor.Create(_proveedor.Id, Guid.NewGuid(), 5m, DateTime.UtcNow, null, 3).Value!;
 
@@ -52,6 +56,18 @@ public class DeleteProveedorCommandHandlerTests
         _ = result.StatusCode.Should().Be(409);
         _proveedoresMock.Verify(m => m.Remove(It.IsAny<ProveedorDistribuidor>()), Times.Never);
         _dbContextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenReferencedByPurchaseOrder()
+    {
+        var linea = new LineaOrdenCompra(Guid.NewGuid(), "Producto", null, "Unidad", 1m, 1m, 0m);
+        SetupOrdenes(OrdenCompra.Create(1, Guid.NewGuid(), _proveedor.Id, Guid.NewGuid(), null, null, [linea]).Value!);
+
+        var result = await _handler.Handle(new DeleteProveedorCommand(_proveedor.Id), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Proveedor.InUse");
+        _proveedoresMock.Verify(m => m.Remove(It.IsAny<ProveedorDistribuidor>()), Times.Never);
     }
 
     [Fact]

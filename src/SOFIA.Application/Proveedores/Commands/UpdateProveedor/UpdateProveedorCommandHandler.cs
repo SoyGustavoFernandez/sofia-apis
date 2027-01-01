@@ -23,7 +23,7 @@ public class UpdateProveedorCommandHandler(IApplicationDbContext context) : IReq
             return Result.Failure(duplicado, 409);
         }
 
-        var result = entity.Update(request.RazonSocial, request.TaxId, request.TerminosFinancieros, request.CalificacionEsg, request.TasaCumplimiento);
+        var result = entity.Update(request.RazonSocial, request.TaxId, request.TerminosFinancieros, request.CalificacionEsg, entity.TasaCumplimiento);
 
         if (!result.IsSuccess)
         {

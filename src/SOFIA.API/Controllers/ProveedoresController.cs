@@ -120,7 +120,7 @@ public class ProveedoresController(ISender sender, IExcelReaderService excelRead
     [HttpGet("plantilla")]
     public IActionResult GetPlantilla()
     {
-        var columns = new[] { "RazonSocial", "TaxId", "TerminosFinancieros", "CalificacionEsg", "TasaCumplimiento" };
+        var columns = new[] { "RazonSocial", "TaxId", "TerminosFinancieros", "CalificacionEsg" };
         var bytes = ExcelTemplateGenerator.GenerateTemplate(columns);
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla-proveedores.xlsx");
     }
@@ -136,7 +136,7 @@ public class ProveedoresController(ISender sender, IExcelReaderService excelRead
             return BadRequest("Debe adjuntar un archivo Excel.");
         }
 
-        var columns = new[] { "RazonSocial", "TaxId", "TerminosFinancieros", "CalificacionEsg", "TasaCumplimiento" };
+        var columns = new[] { "RazonSocial", "TaxId", "TerminosFinancieros", "CalificacionEsg" };
         using var stream = file.OpenReadStream();
         var rows = excelReader.ReadRows(stream, columns, file.FileName);
         var result = await sender.Send(new PreviewImportProveedoresQuery(rows), cancellationToken);

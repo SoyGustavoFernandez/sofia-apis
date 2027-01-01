@@ -30,6 +30,13 @@ public class DeleteProveedorCommandHandler(IApplicationDbContext context) : IReq
                 409);
         }
 
+        if (await context.OrdenesCompra.AnyAsync(o => o.ProveedorId == request.Id, cancellationToken))
+        {
+            return Result.Failure<Guid>(
+                Error.Conflict("Proveedor.InUse", "Cannot delete a supplier referenced by purchase orders."),
+                409);
+        }
+
         _ = context.Proveedores.Remove(entity);
 
         _ = await context.SaveChangesAsync(cancellationToken);

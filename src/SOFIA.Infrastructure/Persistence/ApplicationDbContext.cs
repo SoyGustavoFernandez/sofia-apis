@@ -39,6 +39,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<LineaSolicitudTransferencia> LineasSolicitudTransferencia => Set<LineaSolicitudTransferencia>();
     public DbSet<DetalleTransferencia> DetallesTransferencia => Set<DetalleTransferencia>();
     public DbSet<ProveedorDistribuidor> Proveedores => Set<ProveedorDistribuidor>();
+    public DbSet<OrdenCompra> OrdenesCompra => Set<OrdenCompra>();
+    public DbSet<OrdenCompraDetalle> OrdenesCompraDetalle => Set<OrdenCompraDetalle>();
+    public DbSet<RecepcionCompra> RecepcionesCompra => Set<RecepcionCompra>();
     public DbSet<HistorialPrecioProveedor> HistorialPreciosProveedor => Set<HistorialPrecioProveedor>();
     public DbSet<PacienteCliente> Pacientes => Set<PacienteCliente>();
     public DbSet<ProfesionalSalud> ProfesionalesSalud => Set<ProfesionalSalud>();

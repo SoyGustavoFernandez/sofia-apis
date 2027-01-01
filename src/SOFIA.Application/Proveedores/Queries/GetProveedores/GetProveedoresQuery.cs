@@ -6,7 +6,7 @@ using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.Proveedores.Queries.GetProveedores;
 
-public record ProveedorDto(Guid Id, string RazonSocial, string TaxId, string? TerminosFinancieros, decimal? CalificacionEsg, decimal TasaCumplimiento);
+public record ProveedorDto(Guid Id, string RazonSocial, string TaxId, string? TerminosFinancieros, decimal? CalificacionEsg, decimal TasaCumplimiento, bool TieneHistorial);
 
 public record GetProveedoresQuery : IRequest<Result<PaginatedList<ProveedorDto>>>
 {

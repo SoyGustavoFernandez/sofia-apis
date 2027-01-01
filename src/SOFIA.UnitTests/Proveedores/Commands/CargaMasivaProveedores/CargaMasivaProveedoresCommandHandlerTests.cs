@@ -22,7 +22,7 @@ public class CargaMasivaProveedoresCommandHandlerTests
         _handler = new CargaMasivaProveedoresCommandHandler(_dbContextMock.Object);
     }
 
-    private static ProveedorImportRow Row(string razonSocial, string taxId) => new(razonSocial, taxId, null, null, 100m);
+    private static ProveedorImportRow Row(string razonSocial, string taxId) => new(razonSocial, taxId, null, null);
 
     [Fact]
     public async Task Handle_ShouldSkipRows_WhoseTaxIdOrRazonSocialExistsInTheDatabaseOrEarlierInTheFile()

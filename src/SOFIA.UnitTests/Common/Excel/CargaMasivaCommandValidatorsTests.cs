@@ -53,8 +53,8 @@ public class CargaMasivaCommandValidatorsTests
             new ProfesionalSaludImportRow("CMP-1", "Dra. Rojas", Long(256)), "DireccionClinica"),
         ["Proveedores"] = For(
             new CargaMasivaProveedoresCommandValidator(), rows => new CargaMasivaProveedoresCommand(rows),
-            new ProveedorImportRow("Distribuidora", "20123456789", null, null, 90m),
-            new ProveedorImportRow("Distribuidora", Long(51), null, null, 90m), "TaxId"),
+            new ProveedorImportRow("Distribuidora", "20123456789", null, null),
+            new ProveedorImportRow("Distribuidora", Long(51), null, null), "TaxId"),
         ["Roles"] = For(
             new CargaMasivaRolesCommandValidator(), rows => new CargaMasivaRolesCommand(rows),
             new RolImportRow("Cajero", null, 1),

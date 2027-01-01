@@ -47,7 +47,6 @@ public class PreviewImportProveedoresQueryHandler(IApplicationDbContext context)
                 var taxId = row.Values.GetValueOrDefault("TaxId");
                 var terminos = row.Values.GetValueOrDefault("TerminosFinancieros");
                 var esgStr = row.Values.GetValueOrDefault("CalificacionEsg");
-                var tasaStr = row.Values.GetValueOrDefault("TasaCumplimiento");
 
                 if (string.IsNullOrWhiteSpace(razon)) { errors.Add(new ValidationError("required", "razonSocial")); } else
                 {
@@ -65,7 +64,7 @@ public class PreviewImportProveedoresQueryHandler(IApplicationDbContext context)
                 {
                     if (!decimal.TryParse(esgStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var esg)) { errors.Add(new ValidationError("invalid-decimal", "calificacionEsg")); } else if (esg is < 0 or > 100) { errors.Add(new ValidationError("invalid-range", "calificacionEsg", new() { ["min"] = 0, ["max"] = 100 })); } }
 
-                if (string.IsNullOrWhiteSpace(tasaStr)) { errors.Add(new ValidationError("required", "tasaCumplimiento")); } else if (!decimal.TryParse(tasaStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var tasa)) { errors.Add(new ValidationError("invalid-decimal", "tasaCumplimiento")); } else if (tasa is < 0 or > 100) { errors.Add(new ValidationError("invalid-range", "tasaCumplimiento", new() { ["min"] = 0, ["max"] = 100 })); } return new PreviewRowResult { RowNumber = row.RowNumber, Data = row.Values, Errors = errors };
+                return new PreviewRowResult { RowNumber = row.RowNumber, Data = row.Values, Errors = errors };
             })]
         };
     }

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SOFIA.Application.Common.Interfaces;
 using SOFIA.Application.Common.Models;
 using SOFIA.Domain.Common;
+using SOFIA.Domain.Entities;
 
 namespace SOFIA.Application.Proveedores.Queries.GetProveedores;
 
@@ -35,7 +36,8 @@ public class GetProveedoresQueryHandler(IApplicationDbContext context) : IReques
         }
 
         var paginatedList = await PaginatedList<ProveedorDto>.CreateAsync(
-            query.OrderBy(x => x.RazonSocial).ThenBy(x => x.Id).Select(x => new ProveedorDto(x.Id, x.RazonSocial, x.TaxId, x.TerminosFinancieros, x.CalificacionEsg, x.TasaCumplimiento)),
+            query.OrderBy(x => x.RazonSocial).ThenBy(x => x.Id).Select(x => new ProveedorDto(x.Id, x.RazonSocial, x.TaxId, x.TerminosFinancieros, x.CalificacionEsg, x.TasaCumplimiento,
+                context.OrdenesCompra.Any(o => o.ProveedorId == x.Id && OrdenCompra.EstadosCalificables.Contains(o.Estado)))),
             request.PageNumber,
             request.PageSize);
 

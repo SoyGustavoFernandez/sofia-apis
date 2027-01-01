@@ -12,6 +12,8 @@ using SOFIA.Application.Ventas.Queries.GetVentas;
 using SOFIA.Domain.Enums;
 using SOFIA.Infrastructure.Excel;
 
+using SOFIA.Application.Ventas.Queries.ReporteDescuentos;
+
 namespace SOFIA.API.Controllers;
 
 [ApiController]
@@ -71,6 +73,34 @@ public class VentasController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetPresentaciones([FromQuery] Guid productoId)
     {
         var result = await sender.Send(new GetPresentacionesProductoVentaQuery(productoId));
+
+        return result.ToActionResult();
+    }
+
+    // Declared so the permission exists in the catalog; the sale itself enforces it only when a line is discounted
+    [HasPermission("Ventas", "AplicarDescuento")]
+    [HttpGet("descuentos/maximo")]
+    public async Task<IActionResult> GetDescuentoMaximo()
+    {
+        var result = await sender.Send(new GetConfiguracionVentaQuery());
+
+        return result.IsSuccess ? Ok(result.Value!.DescuentoMaximo) : result.ToProblemResult();
+    }
+
+    [HasPermission("Ventas", "Leer")]
+    [HttpGet("descuentos")]
+    public async Task<IActionResult> GetReporteDescuentos([FromQuery] DateOnly desde, [FromQuery] DateOnly hasta)
+    {
+        var result = await sender.Send(new GetReporteDescuentosQuery(desde, hasta));
+
+        return result.ToActionResult();
+    }
+
+    [HasPermission("Empresas", "Actualizar")]
+    [HttpPut("descuentos/maximo")]
+    public async Task<IActionResult> GuardarDescuentoMaximo([FromBody] GuardarDescuentoMaximoCommand command)
+    {
+        var result = await sender.Send(command);
 
         return result.ToActionResult();
     }

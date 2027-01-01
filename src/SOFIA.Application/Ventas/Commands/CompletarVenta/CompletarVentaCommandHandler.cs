@@ -62,6 +62,12 @@ public class CompletarVentaCommandHandler(
             return Result.Failure<VentaCreadaDto>(coberturaResult.Error, coberturaResult.StatusCode);
         }
 
+        var descuento = await Descuentos.ValidarPermisoAsync(context, currentUser, request.Detalles, cancellationToken);
+        if (descuento.IsFailure)
+        {
+            return Result.Failure<VentaCreadaDto>(descuento.Error, descuento.StatusCode);
+        }
+
         var recetaResult = await AplicarDetallesYRecetaAsync(venta, request, empleadoResult.Value, cancellationToken);
         if (recetaResult.IsFailure)
         {

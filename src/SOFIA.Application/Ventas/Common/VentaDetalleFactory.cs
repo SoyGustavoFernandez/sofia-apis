@@ -37,6 +37,7 @@ public static class VentaDetalleFactory
         var politica = new PoliticaReceta(clienteId, exigirRegistroReceta);
         var requiereVerificacionReceta = false;
         var ahora = DateTimeOffset.UtcNow;
+        var descuentoMaximo = dtos.Any(d => d.TieneDescuento()) ? await Descuentos.MaximoAsync(context, sucursalId, cancellationToken) : 0m;
 
         foreach (var detailDto in dtos)
         {
@@ -74,12 +75,23 @@ public static class VentaDetalleFactory
                 return Result.Failure<DetallesVentaConstruidos>(Error.Validation("Venta.Stock", "Stock is reserved for another branch."));
             }
 
+            var neto = Descuentos.PrecioNeto(detailDto, precio.PrecioUnitarioBase, precio.CantidadBase, descuentoMaximo);
+            if (neto.IsFailure)
+            {
+                return Result.Failure<DetallesVentaConstruidos>(neto.Error);
+            }
+
             var costoHistorico = await GetCostoVigenteAsync(context, productoResult.Value!.ProductoId, cancellationToken);
 
-            var detailResult = DetalleVenta.Create(detailDto.LoteId, precio.CantidadBase, precio.PrecioUnitarioBase, costoHistorico, detailDto.RecetaId, precio.PresentacionId, precio.CantidadEnPresentacion, productoResult.Value!.AfectacionIgv);
+            var detailResult = DetalleVenta.Create(detailDto.LoteId, precio.CantidadBase, neto.Value, costoHistorico, detailDto.RecetaId, precio.PresentacionId, precio.CantidadEnPresentacion, productoResult.Value!.AfectacionIgv);
             if (!detailResult.IsSuccess)
             {
                 return Result.Failure<DetallesVentaConstruidos>(detailResult.Error);
+            }
+
+            if (detailDto.TieneDescuento())
+            {
+                detailResult.Value.RegistrarDescuento(precio.PrecioUnitarioBase, detailDto.DescuentoMotivo!);
             }
 
             inventario.UpdateStock(inventario.CantidadFisica - precio.CantidadBase);

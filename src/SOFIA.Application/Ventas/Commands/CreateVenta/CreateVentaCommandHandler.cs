@@ -45,6 +45,12 @@ public class CreateVentaCommandHandler(
             return Result.Failure<VentaCreadaDto>(coberturaResult.Error, coberturaResult.StatusCode);
         }
 
+        var descuento = await Descuentos.ValidarPermisoAsync(context, currentUser, request.Detalles, cancellationToken);
+        if (descuento.IsFailure)
+        {
+            return Result.Failure<VentaCreadaDto>(descuento.Error, descuento.StatusCode);
+        }
+
         var exigirRegistroReceta = await VentaDetalleFactory.ExigeRegistroRecetaAsync(context, sucursalId, cancellationToken);
 
         var detallesResult = await VentaDetalleFactory.BuildAsync(context, request.Detalles, sucursalId, request.ClienteId, null, exigirRegistroReceta, cancellationToken);

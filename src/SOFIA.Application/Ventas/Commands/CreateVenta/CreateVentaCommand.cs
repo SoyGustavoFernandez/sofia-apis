@@ -50,4 +50,7 @@ public record CreateVentaDetailDto(
     Guid LoteId,
     decimal Cantidad,
     Guid? RecetaId = null,
-    Guid? PresentacionVentaId = null);
+    Guid? PresentacionVentaId = null,
+    decimal? DescuentoPorcentaje = null,
+    decimal? DescuentoMonto = null,
+    string? DescuentoMotivo = null);

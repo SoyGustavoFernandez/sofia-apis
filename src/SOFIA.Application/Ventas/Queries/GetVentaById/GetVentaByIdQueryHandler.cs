@@ -93,7 +93,9 @@ public class GetVentaByIdQueryHandler(
                 d.CantidadEnPresentacion,
                 d.RecetaId,
                 cantidadesDevueltas.GetValueOrDefault(d.Id),
-                d.Lote?.Producto?.CondicionVenta
+                d.Lote?.Producto?.CondicionVenta,
+                d.PrecioLista,
+                d.DescuentoMotivo
             ))],
             comprobante != null ? new ComprobanteDto(
                 comprobante.Serie?.TipoComprobante.ToString() ?? "Boleta",

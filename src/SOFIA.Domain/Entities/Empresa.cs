@@ -57,6 +57,21 @@ public sealed class Empresa : BaseEntity
         (Estado == EstadoEmpresa.Activo || Estado == EstadoEmpresa.TrialActivo) &&
         FechaVencimiento > ahora;
 
+    // Largest discount a sale line may carry
+    public decimal DescuentoMaximoPorcentaje { get; private set; } = DescuentoMaximoPorDefecto;
+    public const decimal DescuentoMaximoPorDefecto = 10m;
+
+    public Result EstablecerDescuentoMaximo(decimal porcentaje)
+    {
+        if (porcentaje is < 0 or > 100)
+        {
+            return Result.Failure(Error.Validation("Empresa.DescuentoMaximo", "The maximum discount must be between 0 and 100."));
+        }
+
+        DescuentoMaximoPorcentaje = porcentaje;
+        return Result.Success();
+    }
+
     public PlanSuscripcion Plan { get; private set; }
 
     // Operator overrides for extras and corporativo; null means the plan's default

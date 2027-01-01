@@ -11,6 +11,10 @@ public class EmpresaConfiguration : IEntityTypeConfiguration<Empresa>
     {
         _ = builder.ToTable("Empresas");
 
+        _ = builder.Property(x => x.DescuentoMaximoPorcentaje)
+            .HasColumnName("Descuento_Maximo_Porcentaje")
+            .HasPrecision(5, 2);
+
         _ = builder.HasKey(x => x.Id);
 
         _ = builder.Property(x => x.Id)

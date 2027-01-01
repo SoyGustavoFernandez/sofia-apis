@@ -16,6 +16,17 @@ public sealed class DetalleVenta : BaseEntity
     public Guid? PresentacionVentaId { get; private set; }
     public decimal? CantidadEnPresentacion { get; private set; }
 
+    // Filled only when the line was discounted: the catalog unit price before it, and why
+    public decimal? PrecioLista { get; private set; }
+    public string? DescuentoMotivo { get; private set; }
+    public const int DescuentoMotivoMaxLength = 100;
+
+    public void RegistrarDescuento(decimal precioLista, string motivo)
+    {
+        PrecioLista = precioLista;
+        DescuentoMotivo = motivo.Trim();
+    }
+
     // Snapshot of the product at sale time
     public AfectacionIgv AfectacionIgv { get; private set; }
 

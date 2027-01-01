@@ -51,6 +51,18 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
 - **Sugerencia** (`GET /Compras/sugerencias`): entre quienes tienen precio vigente, primero el de mayor cumplimiento, luego el más barato; al final los que no tienen historial.
 - Permisos: `Compras` `Leer`, `Crear`, `Actualizar` (editar y enviar), `Recibir` (recibir y cerrar) y `Anular`. Crear órdenes desde la web usa además la lectura de Proveedores, Medicamentos y Presentaciones.
 
+- **Por reponer** (`GET /Compras/por-reponer`): productos cuyo stock vendible más lo ya pedido llegó al mínimo de la sucursal (10 si no se definió). Genera un borrador por proveedor.
+- **Devolución al proveedor** (`POST /Compras/{id}/devoluciones`, permiso `Compras:Devolver`): descuenta stock (también de lotes vencidos o en cuarentena), reduce la deuda y, si no hay, deja saldo a favor para la siguiente.
+
+### Cuentas por pagar
+
+Cada recepción crea una deuda que vence según los días de crédito del proveedor. Los pagos pueden ser parciales, no superan el saldo y se anulan sin borrarse. Permisos `CuentasPorPagar`: `Leer`, `RegistrarPago`, `AnularPago`. Un pago no afecta el cierre de caja.
+
+### Vencimientos y descuentos en la venta
+
+- Vender un lote dejando otro que vence antes se permite y queda en la auditoría (`VENTA_LOTE_OMITIDO`).
+- Descuento por línea con motivo (`Ventas:AplicarDescuento`), con un tope por empresa (10 % por defecto). El precio cobrado se redondea hacia arriba al céntimo y es el que usan comprobante, caja y devoluciones.
+
 ### Autenticación y sesión
 
 | Regla | Detalle |

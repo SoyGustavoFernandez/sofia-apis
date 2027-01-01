@@ -44,6 +44,12 @@ public class ActualizarVentaPendienteCommandHandler(
         var exigirRegistroReceta = await VentaDetalleFactory.ExigeRegistroRecetaAsync(context, sucursalId, cancellationToken);
 
         // Parking needs no prescription confirmation; it is asked for when the sale is charged
+        var descuento = await Descuentos.ValidarPermisoAsync(context, currentUser, request.Detalles, cancellationToken);
+        if (descuento.IsFailure)
+        {
+            return descuento;
+        }
+
         var updateResult = await VentaDetalleUpdater.ReplaceAsync(context, venta, request.Detalles, request.ClienteId, sucursalId, exigirRegistroReceta, cancellationToken);
         if (!updateResult.IsSuccess)
         {

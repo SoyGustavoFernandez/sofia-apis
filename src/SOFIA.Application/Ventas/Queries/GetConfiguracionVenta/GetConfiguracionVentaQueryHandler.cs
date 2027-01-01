@@ -19,6 +19,9 @@ public class GetConfiguracionVentaQueryHandler(IApplicationDbContext context, IC
 
         var exigirRegistroReceta = await VentaDetalleFactory.ExigeRegistroRecetaAsync(context, sucursalResult.Value, cancellationToken);
 
-        return Result.Success(new ConfiguracionVentaDto(exigirRegistroReceta));
+        var puedeDescontar = await Descuentos.PuedeAplicarAsync(context, currentUser, cancellationToken);
+        var maximo = await Descuentos.MaximoAsync(context, sucursalResult.Value, cancellationToken);
+
+        return Result.Success(new ConfiguracionVentaDto(exigirRegistroReceta, puedeDescontar, maximo));
     }
 }

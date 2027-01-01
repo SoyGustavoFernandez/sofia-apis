@@ -57,7 +57,9 @@ public record VentaDetalleDto(
     decimal? CantidadEnPresentacion,
     Guid? RecetaId,
     decimal CantidadDevuelta,
-    CondicionVenta? CondicionVenta);
+    CondicionVenta? CondicionVenta,
+    decimal? PrecioLista = null,
+    string? DescuentoMotivo = null);
 
 public record VentaPagoDto(
     Guid Id,

@@ -28,6 +28,14 @@ public class DetalleVentaConfiguration : IEntityTypeConfiguration<DetalleVenta>
             .HasColumnName("Cantidad_Vendida")
             .HasPrecision(8, 2);
 
+        _ = builder.Property(x => x.PrecioLista)
+            .HasColumnName("Precio_Lista")
+            .HasPrecision(10, 2);
+
+        _ = builder.Property(x => x.DescuentoMotivo)
+            .HasColumnName("Descuento_Motivo")
+            .HasMaxLength(DetalleVenta.DescuentoMotivoMaxLength);
+
         _ = builder.Property(x => x.PrecioFijadoUnidad)
             .HasColumnName("Precio_Fijado_Unidad")
             .HasPrecision(10, 2);

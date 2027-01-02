@@ -58,7 +58,7 @@ services:
       - App__FrontendBaseUrl=${APP_FRONTEND_BASE_URL:-http://localhost:4200}
       - Email__Provider=${EMAIL_PROVIDER:-Smtp}
       - Email__FromAddress=${EMAIL_FROM_ADDRESS:-no-reply@sofia.local}
-      - Email__FromDisplayName=${EMAIL_FROM_DISPLAY_NAME:-SOFIA}
+      - Email__FromDisplayName=${EMAIL_FROM_DISPLAY_NAME:-Kompila Farmacia}
       - Email__Smtp__Host=${EMAIL_SMTP_HOST:-mailpit}
       - Email__Smtp__Port=${EMAIL_SMTP_PORT:-1025}
       - Email__Smtp__UseSsl=${EMAIL_SMTP_USE_SSL:-false}

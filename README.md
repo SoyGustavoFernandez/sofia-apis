@@ -1,6 +1,6 @@
-# SOFIA — Sistema Optimizado Farmacéutico con Inteligencia Artificial
+# Kompila Farmacia — API REST
 
-> API REST (backend) de SOFIA, plataforma SaaS de gestión para farmacias y cadenas de boticas en Perú.
+> API REST (backend) de Kompila Farmacia (antes SOFIA; los nombres técnicos lo conservan), plataforma SaaS de gestión para farmacias y cadenas de boticas en Perú.
 > Multiempresa (cada **Empresa** es un tenant aislado) y multisucursal (**Sucursal**).
 > La interfaz web vive en el repositorio hermano [sofia-web-spa](https://github.com/SoyGustavoFernandez/sofia-web-spa).
 
@@ -418,7 +418,7 @@ Las variables en mayúsculas solo las lee `docker-compose.yml`, que las traduce 
 | `Email:Smtp:Host` | `Email__Smtp__Host` / `EMAIL_SMTP_HOST` | **Sí (si Provider=Smtp)** | Servidor SMTP (ej. `localhost` o `mailpit`). |
 | `Email:Smtp:Port` | `Email__Smtp__Port` / `EMAIL_SMTP_PORT` | **Sí (si Provider=Smtp)** | Puerto SMTP (default en código: `587`; `1025` en Mailpit). |
 | `Email:Smtp:UseSsl` | `Email__Smtp__UseSsl` / `EMAIL_SMTP_USE_SSL` | No | `false` para Mailpit local, `true` para servidores externos. |
-| `Email:FromDisplayName` | `Email__FromDisplayName` | No | Nombre visible del remitente (default `SOFIA`). |
+| `Email:FromDisplayName` | `Email__FromDisplayName` | No | Nombre visible del remitente (default `Kompila Farmacia`). |
 | `Email:Smtp:UserName` / `Email:Smtp:Password` | `Email__Smtp__UserName` / `Email__Smtp__Password` | No | Opcionales; se configuran juntos. |
 | `Email:AzureCommunication:ConnectionString` | `Email__AzureCommunication__ConnectionString` / `EMAIL_ACS_CONNECTION_STRING` | **Sí (si ACS)** | Connection string de Azure Communication Services. |
 | `SunatBilling:BaseUrl` | `SunatBilling__BaseUrl` / `SUNAT_BILLING_BASE_URL` | No | URL de sunat-billing-api; vacía apaga la facturación electrónica (ver [Facturación electrónica](#facturación-electrónica-sunat-billing-api)). |

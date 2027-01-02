@@ -5,7 +5,7 @@ namespace SOFIA.Application.Security;
 
 public static class PasswordRecoveryEmail
 {
-    public const string Subject = "Restablece tu contraseña de SOFIA";
+    public const string Subject = "Restablece tu contraseña de Kompila Farmacia";
 
     private static readonly Lazy<string> HtmlTemplate = new(() => ReadTemplate("PasswordRecovery.html"));
     private static readonly Lazy<string> TextTemplate = new(() => ReadTemplate("PasswordRecovery.txt"));

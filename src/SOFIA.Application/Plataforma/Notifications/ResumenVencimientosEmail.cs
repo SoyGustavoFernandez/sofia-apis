@@ -30,7 +30,7 @@ public static class ResumenVencimientosEmail
             $"<p>{WebUtility.HtmlEncode(s.Titulo)}</p><ul>{string.Concat(s.Lineas.Select(l => $"<li>{WebUtility.HtmlEncode(l)}</li>"))}</ul>"));
         var texto = string.Join("\n\n", secciones.Select(s => $"{s.Titulo}\n\n{string.Join('\n', s.Lineas)}"));
 
-        return new EmailMessage(to, $"SOFIA: {string.Join(", ", asunto)}", html, texto);
+        return new EmailMessage(to, $"Kompila Farmacia: {string.Join(", ", asunto)}", html, texto);
     }
 
     private static string LineaPorVencer(EmpresaPorVencerResumen e)

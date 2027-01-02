@@ -9,7 +9,7 @@ public class EmailOptions
 
     public string Provider { get; init; } = string.Empty;
     public string FromAddress { get; init; } = string.Empty;
-    public string FromDisplayName { get; init; } = "SOFIA";
+    public string FromDisplayName { get; init; } = "Kompila Farmacia";
     public SmtpSettings Smtp { get; init; } = new();
     public AzureCommunicationSettings AzureCommunication { get; init; } = new();
 

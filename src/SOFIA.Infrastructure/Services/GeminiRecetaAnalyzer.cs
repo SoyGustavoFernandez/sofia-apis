@@ -108,7 +108,7 @@ public class GeminiRecetaAnalyzer(
         var url = $"{baseUrl}{model}:generateContent";
 
         var promptSistema = @"
-Eres SOFIA, un asistente farmacéutico experto en el mercado de PERÚ. 
+Eres el asistente de Kompila Farmacia, experto en el mercado de PERÚ. 
 Tu tarea es interpretar el texto extraído (OCR) de una receta médica manuscrita.
 
 IMPORTANTE: El texto OCR es ALTAMENTE RUIDOSO y distorsionado debido a la caligrafía difícil.

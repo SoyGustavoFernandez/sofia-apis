@@ -21,7 +21,7 @@ public static class AvisoVencimientoEmail
         List<string> parrafos =
         [
             $"Hola, {empresa}:",
-            $"Tu {plan} de SOFIA vence {cuando}, el {fecha}.",
+            $"Tu {plan} de Kompila Farmacia vence {cuando}, el {fecha}.",
             ComoPagar(pago, "Para seguir usando el sistema"),
         ];
         if (!string.IsNullOrWhiteSpace(pago?.Instrucciones))
@@ -32,7 +32,7 @@ public static class AvisoVencimientoEmail
         // The company name comes from an anonymous form, so everything is encoded in the HTML part
         var html = string.Concat(parrafos.Select(p => $"<p>{WebUtility.HtmlEncode(p)}</p>"));
 
-        return new EmailMessage(to, $"Tu {plan} de SOFIA vence {cuando}", html, string.Join("\n\n", parrafos));
+        return new EmailMessage(to, $"Tu {plan} de Kompila Farmacia vence {cuando}", html, string.Join("\n\n", parrafos));
     }
 
     // Shared with the notices sent after the expiry, which only change the reason to pay

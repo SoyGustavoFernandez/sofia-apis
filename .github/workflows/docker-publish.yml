@@ -150,8 +150,12 @@ jobs:
           if [ -z "$fqdn" ]; then echo "::error::The API has no public address"; exit 1; fi
           # Index 10 is free, so the origins already set in Azure stay allowed
           settings=("AllowedHosts=$API_HOST;$fqdn" "AllowedOrigins__10=https://$WEB_HOST")
-          # QA replaces its first origin, the removed sofiaqa address. Links in emails: production keeps its current address until farmacia.kompila.pe opens to the public
-          if [ "$GITHUB_REF_NAME" = qa ]; then settings+=("AllowedOrigins__0=https://$WEB_HOST" "App__FrontendBaseUrl=https://$WEB_HOST"); fi
+          # Production keeps its current origins and email links until farmacia.kompila.pe opens to the public
+          if [ "$GITHUB_REF_NAME" = qa ]; then
+            # The Cloudflare proxy rewrites the origin of QA requests, so its internal names stay allowed
+            web_fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name ca-sofia-web --query properties.configuration.ingress.fqdn --output tsv)
+            settings+=("AllowedOrigins__0=https://sofiaqa.kompila.pe" "AllowedOrigins__11=https://$web_fqdn" "App__FrontendBaseUrl=https://$WEB_HOST")
+          fi
           az containerapp update --resource-group "$RESOURCE_GROUP" --name "$API_APP" --image "ghcr.io/soygustavofernandez/sofia-api:${{ github.sha }}" \
             --set-env-vars "${settings[@]}" --output none
 

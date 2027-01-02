@@ -14,6 +14,7 @@ public class AnalizarRecetaQueryHandlerTests
     private readonly Mock<IBuscadorService> _buscadorMock = new();
     private readonly Mock<IApplicationDbContext> _dbContextMock = new();
     private readonly Mock<ICurrentUser> _currentUserMock = new();
+    private readonly Mock<ILecturaRecetasSettings> _lecturaRecetasMock = new();
 
     private static readonly Guid EmpresaId = Guid.NewGuid();
 
@@ -22,6 +23,7 @@ public class AnalizarRecetaQueryHandlerTests
         _ = _currentUserMock.Setup(u => u.EmpresaId).Returns(EmpresaId.ToString());
         SetupEmpresa(analisisActivado: true);
         SetupCupo(disponible: true);
+        _ = _lecturaRecetasMock.Setup(l => l.Habilitada).Returns(true);
     }
 
     private void SetupCupo(bool disponible) =>
@@ -41,7 +43,19 @@ public class AnalizarRecetaQueryHandlerTests
     }
 
     private AnalizarRecetaQueryHandler CreateHandler() =>
-        new(_analyzerMock.Object, _buscadorMock.Object, _dbContextMock.Object, _currentUserMock.Object);
+        new(_analyzerMock.Object, _buscadorMock.Object, _dbContextMock.Object, _currentUserMock.Object, _lecturaRecetasMock.Object);
+
+    [Fact]
+    public async Task Handle_ShouldRejectWithoutCallingTheAi_WhenThePlatformHasItUnavailable()
+    {
+        _ = _lecturaRecetasMock.Setup(l => l.Habilitada).Returns(false);
+
+        var result = await CreateHandler().Handle(new AnalizarRecetaQuery(Stream.Null, null), CancellationToken.None);
+
+        _ = result.Error.Code.Should().Be("Receta.AnalisisIa.NoDisponible");
+        _ = result.StatusCode.Should().Be(409);
+        _analyzerMock.VerifyNoOtherCalls();
+    }
 
     private void SetupDigemid(bool found)
     {

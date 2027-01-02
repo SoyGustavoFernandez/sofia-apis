@@ -6,7 +6,7 @@ using SOFIA.Domain.Entities;
 
 namespace SOFIA.Application.Recetas.Commands.ConfigurarAnalisisRecetaIa;
 
-public class ConfigurarAnalisisRecetaIaCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+public class ConfigurarAnalisisRecetaIaCommandHandler(IApplicationDbContext context, ICurrentUser currentUser, ILecturaRecetasSettings lecturaRecetas)
     : IRequestHandler<ConfigurarAnalisisRecetaIaCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(ConfigurarAnalisisRecetaIaCommand request, CancellationToken cancellationToken)
@@ -15,6 +15,12 @@ public class ConfigurarAnalisisRecetaIaCommandHandler(IApplicationDbContext cont
         if (!currentUser.IsInRole(Rol.AdminRoleName))
         {
             return Result.Failure<Guid>(Error.Forbidden("Receta.AnalisisIa.SoloAdmin", "Only a company administrator can change this setting."), 403);
+        }
+
+        // Turning it off stays possible while the platform has it unavailable
+        if (request.Activar && !lecturaRecetas.Habilitada)
+        {
+            return Result.Failure<Guid>(ILecturaRecetasSettings.NoDisponible, 409);
         }
 
         if (!Guid.TryParse(currentUser.EmpresaId, out var empresaId)

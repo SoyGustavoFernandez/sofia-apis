@@ -32,7 +32,7 @@ public class AnalisisRecetaIaIntegrationTests(SofiaWebAppFactory factory) : Base
 
         // Assert
         _ = result.IsSuccess.Should().BeTrue();
-        _ = (await Sender.Send(new GetAnalisisRecetaIaQuery())).Value!.Should().Be(new AnalisisRecetaIaDto(true, true));
+        _ = (await Sender.Send(new GetAnalisisRecetaIaQuery())).Value!.Should().Be(new AnalisisRecetaIaDto(true, true, true));
         var evento = await DbContext.AuditoriasEventosSeguridad.AsNoTracking().IgnoreQueryFilters()
             .SingleAsync(e => e.RegistroIdAfectado == empresa.Id);
         _ = evento.TipoAccion.Should().Be(AuditEventos.RecetaIaActivar);

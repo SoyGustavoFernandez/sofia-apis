@@ -152,6 +152,8 @@ public static class DependencyInjection
         // AI and Privacy Services
         _ = services.AddHttpClient<IPrivacyService, PresidioPrivacyService>(client => ConfigurePresidioClient(client, configuration));
         // A slow model call must not hold the user's request for the framework default of 100 seconds
+        _ = services.Configure<LecturaRecetasOptions>(configuration.GetSection(LecturaRecetasOptions.SectionName));
+        _ = services.AddSingleton<ILecturaRecetasSettings, LecturaRecetasSettings>();
         _ = services.AddHttpClient<IRecetaAnalyzer, GeminiRecetaAnalyzer>(client => client.Timeout = TimeSpan.FromSeconds(90));
         _ = services.AddScoped<IBuscadorService, BuscadorFuzzyService>();
 

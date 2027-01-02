@@ -11,7 +11,8 @@ public class AnalizarRecetaQueryHandler(
     IRecetaAnalyzer recetaAnalyzer,
     IBuscadorService buscadorService,
     IApplicationDbContext dbContext,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    ILecturaRecetasSettings lecturaRecetas)
     : IRequestHandler<AnalizarRecetaQuery, Result<List<ItemSugeridoDto>>>
 {
     public const int MaxMedicamentos = 20;
@@ -22,6 +23,11 @@ public class AnalizarRecetaQueryHandler(
     public async Task<Result<List<ItemSugeridoDto>>> Handle(AnalizarRecetaQuery request, CancellationToken cancellationToken)
     {
         // Checked before anything leaves the system
+        if (!lecturaRecetas.Habilitada)
+        {
+            return Result.Failure<List<ItemSugeridoDto>>(ILecturaRecetasSettings.NoDisponible, 409);
+        }
+
         var empresa = Guid.TryParse(currentUser.EmpresaId, out var empresaId)
             ? await dbContext.Empresas.AsNoTracking().FirstOrDefaultAsync(e => e.Id == empresaId, cancellationToken)
             : null;

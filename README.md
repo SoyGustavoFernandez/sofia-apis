@@ -31,6 +31,7 @@ Toda la información pertenece a una empresa: un usuario solo ve y modifica dato
   | `cadena` (3) | 10 | 30 | 300 |
   | `corporativo` (4) | a medida | a medida | a medida |
 
+  - Las lecturas con IA están apagadas en toda la plataforma (`LecturaRecetas:Habilitada`); sus límites se conservan para cuando se enciendan.
   - La prueba usa los límites de farmacia y 30 lecturas en total. Las empresas anteriores a los planes quedaron en `cadena`.
   - Las lecturas de una empresa activa se renuevan cada 30 días desde su activación. Una lectura que falla no se cuenta.
   - Una empresa que supera un límite sigue operando, pero no puede crear ni reactivar. Una carga masiva que no cabe se rechaza completa.
@@ -325,6 +326,8 @@ Agenda de servicios y registro de inmunizaciones (solo API). No se registra una 
 
 ### Inteligencia Artificial (Gemini + Presidio)
 
+> **Apagada en toda la plataforma** mientras `LecturaRecetas:Habilitada` sea `false` (valor por defecto). Con la función apagada, analizar, activar o agregar paquetes de lecturas responde `409 Receta.AnalisisIa.NoDisponible` y ninguna foto sale del sistema. Antes de encenderla hay que decidir cómo se protegen los datos del paciente que muestra la foto.
+
 - `POST /api/v1/recetas/analizar` (límite de carga: **10 MB**):
   1. Gemini procesa la imagen para OCR inicial.
   2. El microservicio `SOFIA.PresidioAPI` (FastAPI / spaCy) anonimiza nombres, DNI, RUC y teléfonos peruanos.
@@ -408,6 +411,7 @@ Las variables en mayúsculas solo las lee `docker-compose.yml`, que las traduce 
 | `Jwt:ExpiryMinutes` | `Jwt__ExpiryMinutes` | No | Minutos de vigencia del JWT (default: `15`). |
 | `PresidioApi:BaseUrl` | `PresidioApi__BaseUrl` | **Sí** | URL del microservicio Presidio (ej. `http://localhost:8001`). |
 | `PresidioApi:InternalKey` | `PresidioApi__InternalKey` / `PRESIDIO_INTERNAL_KEY` | Sí (Presidio no arranca sin ella) | Clave interna compartida con Presidio en cabecera `X-Internal-Key`; la API y Presidio deben tener el mismo valor. |
+| `LecturaRecetas:Habilitada` | `LecturaRecetas__Habilitada` / `LECTURA_RECETAS_HABILITADA` | No | Enciende la lectura de recetas con IA (default: `false`). La SPA tiene su propio interruptor. |
 | `GeminiApi:ApiKey` | `GeminiApi__ApiKey` / `GEMINI_API_KEY` | **Sí (para IA)** | API Key para acceder a Google Gemini. |
 | `GeminiApi:BaseUrl` | `GeminiApi__BaseUrl` / `GEMINI_BASE_URL` | **Sí (para IA)** | URL base de modelos de Gemini, terminada en `/v1beta/models/`. Sin valor por defecto en la API (solo `docker-compose.yml` aporta uno). |
 | `GeminiApi:OcrModel` | `GeminiApi__OcrModel` / `GEMINI_OCR_MODEL` | No | Modelo para OCR (default: `gemini-3.6-flash`). |

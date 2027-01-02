@@ -65,6 +65,8 @@ public class SofiaWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Local user-secrets may point Email at a real SMTP server; tests never send mail
         _ = builder.UseSetting("Email:Provider", "None");
         _ = builder.UseSetting("App:FrontendBaseUrl", FrontendBaseUrl);
+        // Off by default; the tests cover the feature as it works once it is turned on
+        _ = builder.UseSetting("LecturaRecetas:Habilitada", "true");
 
         _ = builder.ConfigureServices(services =>
         {

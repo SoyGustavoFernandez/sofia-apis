@@ -67,7 +67,7 @@ jobs:
     name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'QA' }}
     environment:
       name: ${{ github.ref_name == 'main' && 'production' || 'qa' }}
-      url: ${{ github.ref_name == 'main' && 'https://sofia.kompila.pe' || 'https://sofiaqa.kompila.pe' }}
+      url: ${{ github.ref_name == 'main' && 'https://farmacia.kompila.pe' || 'https://farmaciaqa.kompila.pe' }}
     needs: [publish, security]
     runs-on: ubuntu-latest
     permissions:
@@ -84,7 +84,7 @@ jobs:
       PRESIDIO_APP: ${{ github.ref_name == 'main' && 'ca-sofia-presidio-prod' || 'ca-sofia-presidio' }}
       WEB_HOST: ${{ github.ref_name == 'main' && 'farmacia.kompila.pe' || 'farmaciaqa.kompila.pe' }}
       API_HOST: ${{ github.ref_name == 'main' && 'api-farmacia.kompila.pe' || 'api-farmaciaqa.kompila.pe' }}
-      # Old address, accepted until the new one is live in Cloudflare
+      # Old address, accepted until it is removed from Cloudflare
       OLD_API_HOST: ${{ github.ref_name == 'main' && 'api-sofia.kompila.pe' || 'api-sofiaqa.kompila.pe' }}
     steps:
       - name: Log in to Azure
@@ -151,8 +151,11 @@ jobs:
           fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$API_APP" --query properties.configuration.ingress.fqdn --output tsv)
           if [ -z "$fqdn" ]; then echo "::error::The API has no public address"; exit 1; fi
           # Index 10 is free, so the origins already set in Azure stay allowed
+          settings=("AllowedHosts=$API_HOST;$OLD_API_HOST;$fqdn" "AllowedOrigins__10=https://$WEB_HOST")
+          # Links in emails: production keeps its current address until farmacia.kompila.pe opens to the public
+          if [ "$GITHUB_REF_NAME" = qa ]; then settings+=("App__FrontendBaseUrl=https://$WEB_HOST"); fi
           az containerapp update --resource-group "$RESOURCE_GROUP" --name "$API_APP" --image "ghcr.io/soygustavofernandez/sofia-api:${{ github.sha }}" \
-            --set-env-vars "AllowedHosts=$API_HOST;$OLD_API_HOST;$fqdn" "AllowedOrigins__10=https://$WEB_HOST" --output none
+            --set-env-vars "${settings[@]}" --output none
 
       - name: Deploy sofia-presidio
         run: az containerapp update --resource-group "$RESOURCE_GROUP" --name "$PRESIDIO_APP" --image "ghcr.io/soygustavofernandez/sofia-presidio:${{ github.sha }}" --output none

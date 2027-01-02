@@ -7,7 +7,7 @@ using SOFIA.Domain.Common;
 
 namespace SOFIA.Application.Empresas.Commands.AgregarLecturasIa;
 
-public class AgregarLecturasIaCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+public class AgregarLecturasIaCommandHandler(IApplicationDbContext context, ICurrentUser currentUser, ILecturaRecetasSettings lecturaRecetas)
     : IRequestHandler<AgregarLecturasIaCommand, Result>
 {
     public async Task<Result> Handle(AgregarLecturasIaCommand request, CancellationToken cancellationToken)
@@ -16,6 +16,12 @@ public class AgregarLecturasIaCommandHandler(IApplicationDbContext context, ICur
         if (!currentUser.EsAdminPlataforma)
         {
             return Result.Failure(PlataformaAdminPolicy.RequiredError, 403);
+        }
+
+        // Nobody is charged for readings that cannot be used
+        if (!lecturaRecetas.Habilitada)
+        {
+            return Result.Failure(ILecturaRecetasSettings.NoDisponible, 409);
         }
 
         // Serialized per company so two operators adding packs do not overwrite each other

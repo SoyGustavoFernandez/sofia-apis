@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.4",
   "info": {
-    "title": "SOFIA API",
-    "description": "API del sistema SOFIA para gestión farmacéutica y clínica.",
+    "title": "Kompila Farmacia API",
+    "description": "API de Kompila Farmacia para gestión farmacéutica y clínica.",
     "version": "1.0"
   },
   "paths": {

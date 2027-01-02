@@ -14,7 +14,7 @@ public class PasswordRecoveryEmailTests
 
         _ = message.To.Should().Be("ana@farmacia.pe");
         _ = message.Subject.Should().Be(PasswordRecoveryEmail.Subject + " - Botica Sur");
-        _ = message.TextBody.Should().Contain("de la empresa Botica Sur en SOFIA");
+        _ = message.TextBody.Should().Contain("de la empresa Botica Sur en Kompila Farmacia");
         _ = message.TextBody.Should().Contain("Hola, Ana:").And.Contain(Link).And.Contain("1 hora").And.NotContain("{{");
         _ = message.HtmlBody.Should().Contain("<!DOCTYPE html>").And.Contain("href=\"https://app.sofia.test/auth/reset-password#token=abc-123&amp;usuario=ana\"").And.NotContain("{{");
     }

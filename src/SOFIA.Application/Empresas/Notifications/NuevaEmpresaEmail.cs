@@ -21,10 +21,10 @@ public static class NuevaEmpresaEmail
 
         // The values come from an anonymous form, so they are encoded in HTML and flattened in the subject
         var filas = string.Concat(datos.Select(d => $"<tr><td><strong>{d.Etiqueta}</strong></td><td>{WebUtility.HtmlEncode(d.Valor)}</td></tr>"));
-        var html = $"<p>Se registró una empresa nueva en SOFIA.</p><table cellpadding=\"4\">{filas}</table>";
-        var text = "Se registró una empresa nueva en SOFIA.\n\n" + string.Join('\n', datos.Select(d => $"{d.Etiqueta}: {d.Valor}"));
+        var html = $"<p>Se registró una empresa nueva en Kompila Farmacia.</p><table cellpadding=\"4\">{filas}</table>";
+        var text = "Se registró una empresa nueva en Kompila Farmacia.\n\n" + string.Join('\n', datos.Select(d => $"{d.Etiqueta}: {d.Valor}"));
         var nombre = aviso.NombreEmpresa.ReplaceLineEndings(" ");
 
-        return new EmailMessage(to, $"Nueva empresa en SOFIA: {nombre}", html, text);
+        return new EmailMessage(to, $"Nueva empresa en Kompila Farmacia: {nombre}", html, text);
     }
 }

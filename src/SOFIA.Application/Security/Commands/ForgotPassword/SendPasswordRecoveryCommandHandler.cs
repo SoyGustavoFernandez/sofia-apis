@@ -43,7 +43,7 @@ public class SendPasswordRecoveryCommandHandler(
             {
                 var (rawToken, tokenHash) = TokenHasher.GenerateRecoveryToken();
                 cuenta.GenerateRecoveryToken(tokenHash);
-                pendientes.Add((cuenta, empresa ?? "SOFIA", rawToken));
+                pendientes.Add((cuenta, empresa ?? "Kompila Farmacia", rawToken));
             }
         }
 
